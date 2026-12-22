@@ -661,6 +661,18 @@ t('createDrag: a slow computer still finds a number far from the drawing code', 
   assert(drag, 'nothing found');
   assert.deepStrictEqual(drag.solve(30, 40).map((v) => v.text), ['560', '275']);
 });
+t('one stall of the computer is not mistaken for an endless loop', () => {
+  require('../js/demos.js');
+  const real = performance.now, p = compile(IOP.demos.tree.code);
+  let looks = 0;
+  performance.now = () => real.call(performance) + (++looks > 1 ? 1000 : 0); // the clock jumps a second, once
+  try {
+    assert.equal(p.render().length, 812);
+  } finally {
+    performance.now = real;
+  }
+  assert(looks > 1, 'the clock was never looked at');
+});
 if (process.argv.includes('-v')) console.log(show.join('\n'));
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

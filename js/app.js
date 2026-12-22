@@ -32,6 +32,7 @@
   let ghost = null;            // the path as it was before the current edit
   let ghostHeld = false, ghostTimer = 0;
   const held = { left: false, right: false, jump: false };
+  const tapped = new Set();    // keys pressed since the last step, so a tap between two steps still counts
 
   let litSites = null, litShapes = null;   // code -> picture highlighting
   let grab = null;             // picture -> code drag in progress
@@ -166,7 +167,10 @@
       try {
         for (let i = 0; i < steps; i++) {
           const full = history.startFrame;
-          history.advance(program, { ...held });
+          const input = { ...held };
+          for (const key of tapped) input[key] = true;
+          tapped.clear();
+          history.advance(program, input);
           if (history.startFrame > full) path.shift();
           path.push(program.trailPoint(history.states[history.length - 1]));
         }
@@ -289,6 +293,7 @@
       else if (at >= lastStep()) at = 0;
     }
     clock = next; carry = 0; stale = true;
+    tapped.clear();
     const running = clock !== 'paused';
     $('play-icon').setAttribute('d', running ? ICONS.pause : ICONS.play);
     $('play').setAttribute('aria-label', running ? 'Pause' : 'Play from here');
@@ -321,6 +326,7 @@
   function press(key) {
     if (clock !== 'live') setClock('live');       // taking the controls takes over from the recording
     held[key] = true;
+    if (clock === 'live') tapped.add(key);
   }
   addEventListener('keydown', (e) => {
     if (editor.hasFocus()) return;
@@ -344,7 +350,7 @@
   for (const bar of document.querySelectorAll('header, footer')) {
     bar.addEventListener('click', (e) => { if (e.detail && e.target.closest('button')) letGo(); });
   }
-  addEventListener('blur', () => { held.left = held.right = held.jump = false; });
+  addEventListener('blur', () => { held.left = held.right = held.jump = false; tapped.clear(); });
   for (const button of document.querySelectorAll('#pad button')) {
     const key = button.dataset.key;
     button.addEventListener('pointerdown', (e) => { e.preventDefault(); button.setPointerCapture(e.pointerId); press(key); });

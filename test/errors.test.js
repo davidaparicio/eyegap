@@ -87,11 +87,21 @@ async function buttonsAndSpace(app) {
   await app.wait();
   await page.keyboard.press('ArrowRight');
   await app.replace('gravity = 0.6;', 'gravity = 0.5;');
+  const jumps = () => page.evaluate(() => IOP.app.history.inputs.filter((input) => input.jump).length);
+  const before = await jumps();
   await page.keyboard.down('Space');
-  await app.wait();
+  await app.wait(100);
   await page.keyboard.up('Space');
-  const s = await app.state();
-  ok('space jumps after a click on a button', s.last.vy < 0 && s.clock === 'live' && (await app.code()).includes('gravity = 0.5;'));
+  ok('space jumps after a click on a button', (await jumps()) > before && (await app.state()).clock === 'live');
+  ok('and leaves the code alone', (await app.code()).includes('gravity = 0.5;'));
+
+  await app.wait(100);
+  const after = await jumps();
+  await page.evaluate(() => {
+    for (const type of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(type, { key: ' ' }));
+  });
+  await app.wait(100);
+  ok('a tap shorter than a frame still jumps', (await jumps()) === after + 1, (await jumps()) - after);
 }
 
 async function parts(app) {
@@ -114,7 +124,7 @@ async function brokenSketch(app) {
   await page.selectOption('#sketch', 'tree');
   await app.wait();
   let s = await app.state();
-  ok('a broken tree still shows the tree', s.shapes === 812 && !!s.error);
+  ok('a broken tree still shows the tree', s.shapes === 812 && !!s.error, `${s.shapes} shapes, ${s.error}`);
   await app.replace('levels = 9(', 'levels = 5');
   s = await app.state();
   ok('and redraws when fixed', s.shapes < 200 && !s.error, s.shapes);

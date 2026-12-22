@@ -38,10 +38,12 @@
   const limits = { ms: 150, ops: 1e7, shapes: 30000 };
   const MAX_DEPTH = 4000; // comfortably before the browser's own stack overflow
   const CHECK_EVERY = 256; // ticks between two looks at the clock
+  const STALL_MS = 50; // the most one look can add: when the computer itself hangs, the code isn't to blame
 
   let ops = 0;
   let nextCheck = 0;
-  let deadline = 0;
+  let spent = 0;
+  let lastLook = 0;
   let aborted = false;
   let lastLine = null; // line of the latest tick: fallback when a browser's stack has no line numbers
   let depth = 0;
@@ -62,7 +64,8 @@
   function begin(salt, frame) {
     ops = 0;
     nextCheck = CHECK_EVERY;
-    deadline = now() + limits.ms;
+    spent = 0;
+    lastLook = now();
     aborted = false;
     lastLine = null;
     depth = 0;
@@ -90,7 +93,10 @@
   }
 
   function overBudget() {
-    if (aborted || ops > limits.ops || now() > deadline) {
+    const time = now();
+    spent += Math.min(time - lastLook, STALL_MS);
+    lastLook = time;
+    if (aborted || ops > limits.ops || spent > limits.ms) {
       // Stay "over budget", so a try/catch in the user's code can't swallow the stop.
       aborted = true;
       nextCheck = -1;

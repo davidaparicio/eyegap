@@ -18122,10 +18122,12 @@ CodeMirror.defineMIME("application/typescript", { name: "javascript", typescript
   const limits = { ms: 150, ops: 1e7, shapes: 30000 };
   const MAX_DEPTH = 4000; // comfortably before the browser's own stack overflow
   const CHECK_EVERY = 256; // ticks between two looks at the clock
+  const STALL_MS = 50; // the most one look can add: when the computer itself hangs, the code isn't to blame
 
   let ops = 0;
   let nextCheck = 0;
-  let deadline = 0;
+  let spent = 0;
+  let lastLook = 0;
   let aborted = false;
   let lastLine = null; // line of the latest tick: fallback when a browser's stack has no line numbers
   let depth = 0;
@@ -18146,7 +18148,8 @@ CodeMirror.defineMIME("application/typescript", { name: "javascript", typescript
   function begin(salt, frame) {
     ops = 0;
     nextCheck = CHECK_EVERY;
-    deadline = now() + limits.ms;
+    spent = 0;
+    lastLook = now();
     aborted = false;
     lastLine = null;
     depth = 0;
@@ -18174,7 +18177,10 @@ CodeMirror.defineMIME("application/typescript", { name: "javascript", typescript
   }
 
   function overBudget() {
-    if (aborted || ops > limits.ops || now() > deadline) {
+    const time = now();
+    spent += Math.min(time - lastLook, STALL_MS);
+    lastLook = time;
+    if (aborted || ops > limits.ops || spent > limits.ms) {
       // Stay "over budget", so a try/catch in the user's code can't swallow the stop.
       aborted = true;
       nextCheck = -1;
@@ -21562,6 +21568,7 @@ for (let i = 0; i < count; i++) {
   let ghost = null;            // the path as it was before the current edit
   let ghostHeld = false, ghostTimer = 0;
   const held = { left: false, right: false, jump: false };
+  const tapped = new Set();    // keys pressed since the last step, so a tap between two steps still counts
 
   let litSites = null, litShapes = null;   // code -> picture highlighting
   let grab = null;             // picture -> code drag in progress
@@ -21696,7 +21703,10 @@ for (let i = 0; i < count; i++) {
       try {
         for (let i = 0; i < steps; i++) {
           const full = history.startFrame;
-          history.advance(program, { ...held });
+          const input = { ...held };
+          for (const key of tapped) input[key] = true;
+          tapped.clear();
+          history.advance(program, input);
           if (history.startFrame > full) path.shift();
           path.push(program.trailPoint(history.states[history.length - 1]));
         }
@@ -21819,6 +21829,7 @@ for (let i = 0; i < count; i++) {
       else if (at >= lastStep()) at = 0;
     }
     clock = next; carry = 0; stale = true;
+    tapped.clear();
     const running = clock !== 'paused';
     $('play-icon').setAttribute('d', running ? ICONS.pause : ICONS.play);
     $('play').setAttribute('aria-label', running ? 'Pause' : 'Play from here');
@@ -21851,6 +21862,7 @@ for (let i = 0; i < count; i++) {
   function press(key) {
     if (clock !== 'live') setClock('live');       // taking the controls takes over from the recording
     held[key] = true;
+    if (clock === 'live') tapped.add(key);
   }
   addEventListener('keydown', (e) => {
     if (editor.hasFocus()) return;
@@ -21874,7 +21886,7 @@ for (let i = 0; i < count; i++) {
   for (const bar of document.querySelectorAll('header, footer')) {
     bar.addEventListener('click', (e) => { if (e.detail && e.target.closest('button')) letGo(); });
   }
-  addEventListener('blur', () => { held.left = held.right = held.jump = false; });
+  addEventListener('blur', () => { held.left = held.right = held.jump = false; tapped.clear(); });
   for (const button of document.querySelectorAll('#pad button')) {
     const key = button.dataset.key;
     button.addEventListener('pointerdown', (e) => { e.preventDefault(); button.setPointerCapture(e.pointerId); press(key); });
