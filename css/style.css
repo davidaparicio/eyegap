@@ -58,7 +58,7 @@ footer button { color: var(--ink); padding: 0 10px }
 #pad { display: none; position: absolute; left: 12px; right: 12px; bottom: 12px; gap: 10px }
 #pad button { width: 56px; height: 56px; padding: 14px; border-radius: 50%; background: #123540cc; color: #fff; touch-action: none; user-select: none; -webkit-user-select: none }
 #pad button:last-child { margin-left: auto }
-@media (pointer: coarse) { .game #pad { display: flex } }
+@media (pointer: coarse) { .game #pad { display: flex } .game #note { top: 12px; bottom: auto } }
 svg { width: 22px; height: 22px; display: block; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round }
 #pad svg { width: 28px; height: 28px }
 
@@ -97,5 +97,5 @@ svg { width: 22px; height: 22px; display: block; fill: none; stroke: currentColo
   header { padding-block: 6px }
   footer { padding-block: 2px }
 }
-@media (max-width: 460px) { h1 { width: 0; margin: 0; overflow: hidden; white-space: nowrap } #hint { font-size: 13px } }
+@media (max-width: 460px) { h1 { width: 0; margin: 0; overflow: hidden; white-space: nowrap } #hint { font-size: 13px } #ago { display: none } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important } }

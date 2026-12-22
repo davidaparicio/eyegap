@@ -53,8 +53,9 @@
         <button type="button" id="back" aria-label="Back one step"><svg viewBox="0 0 24 24"><path d="M17 6l-8 6 8 6zM6 6v12"/></svg></button>
         <button type="button" id="play" aria-label="Pause"><svg viewBox="0 0 24 24"><path id="play-icon" d="M8 5v14M16 5v14"/></svg></button>
         <button type="button" id="forward" aria-label="Forward one step"><svg viewBox="0 0 24 24"><path d="M7 6l8 6-8 6zM18 6v12"/></svg></button>
+        <button type="button" id="restore" aria-label="Reload the original code" title="Reload the original code"><svg viewBox="0 0 24 24"><path d="M5 4.5v5h5M5.6 9.5A7.5 7.5 0 1 1 4.5 13"/></svg></button>
         <button type="button" id="loop" aria-pressed="false">Loop</button>
-        <p id="moment"></p>
+        <p id="moment"><span id="now"></span><span id="ago"></span></p>
       </div>
       <div id="track">
         <canvas id="strip" aria-hidden="true"></canvas>

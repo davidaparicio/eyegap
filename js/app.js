@@ -252,18 +252,19 @@
   function paintReadout() {
     range.max = Math.max(1, lastStep());
     range.value = at;
-    let moment, pairs;
+    let moment, ago = '', pairs;
     if (isGame()) {
-      const ago = (lastStep() - at) / 60;
-      moment = clock === 'live' ? `Live, frame ${frameOf(at)}` : `Frame ${frameOf(at)}, ${ago.toFixed(1)} s back`;
+      moment = clock === 'live' ? `Live, frame ${frameOf(at)}` : `Frame ${frameOf(at)}`;
+      if (clock !== 'live') ago = `, ${((lastStep() - at) / 60).toFixed(1)} s back`;
       pairs = Object.entries(history.states[at]).filter(([, v]) => typeof v !== 'object').map(([k, v]) => [k, tidy(v)]);
     } else {
       moment = `Shape ${at} of ${list.length}`;
       const c = list[at - 1];
       pairs = c ? [[c.fn, `(${c.args.flat().map((v) => tidy(v).trim()).join(', ')})`]] : [];
     }
-    range.setAttribute('aria-valuetext', moment);
-    $('moment').textContent = moment;
+    range.setAttribute('aria-valuetext', moment + ago);
+    $('now').textContent = moment;
+    $('ago').textContent = ago;        // hidden on narrow screens
     const next = pairs.map((p) => p.join(' ')).join('|');
     if (next === chips) return;
     chips = next;
@@ -464,7 +465,8 @@
   $('mode-drawing').onclick = () => { if (isGame()) open($('sketch').value); };
   $('sketch').onchange = () => open($('sketch').value);
   $('undo').onclick = () => editor.undo();
-  $('reset').onclick = () => {
+  $('reset').onclick = $('restore').onclick = () => {
+    if (editor.getValue() !== IOP.demos[doc].code) note('This is the original code again. Undo brings back your version.');
     editor.reset(doc, IOP.demos[doc].code);
     open(doc, true);
   };

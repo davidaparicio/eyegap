@@ -18,7 +18,7 @@ To run it yourself, download `eyegap.html` and open it in a browser. That one fi
 - **Drag the picture.** Open Drawing, choose Face and pull an eye outwards: `eyeGap` changes in the code. Drag the head and the whole face follows.
 - **Step through a drawing.** In Drawing, the slider goes shape by shape and highlights the line that drew each one.
 
-While dragging a number, Shift goes ten times faster and Alt ten times finer. Alt+Up and Alt+Down change the number at the caret.
+While dragging a number, Shift goes ten times faster and Alt ten times finer. Alt+Up and Alt+Down change the number at the caret. The round arrow next to Loop reloads the original code, and Undo brings yours back.
 
 ## Writing code for it
 
