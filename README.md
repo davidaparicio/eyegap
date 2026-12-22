@@ -6,7 +6,7 @@ It rebuilds the core ideas of Bret Victor's talk [Inventing on Principle](https:
 
 ## Open it
 
-**[Try the live demo](https://davidaparicio.github.io/eyegap/)**, published from `main` by a GitHub Actions workflow.
+**[Try the live demo](https://davidaparicio.github.io/eyegap/)**, published from `main` by a GitHub Actions workflow once the tests pass.
 
 To run it yourself, download `eyegap.html` and open it in a browser. That one file is the whole app. Or open `index.html` from a clone. There is nothing to install or build.
 
