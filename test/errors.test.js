@@ -1,10 +1,9 @@
 // Broken code must never cost the person anything: not the picture, the recording or the way back.
-const { ok, run, open } = require('./helpers');
+const { ok, run, each } = require('./helpers');
 
 const inDraw = (code) => [`background('#2f7f8c'`, `${code}\n  background('#2f7f8c'`];
 
-run((browser) => Promise.all([syntax, oneBadFrame, liveError, endlessLoop, brokenRecording, buttonsAndSpace, parts, brokenSketch]
-  .map(async (test) => test(await open(browser)))));
+run((browser) => each(browser, [syntax, oneBadFrame, liveError, endlessLoop, brokenRecording, buttonsAndSpace, parts, brokenSketch]));
 
 async function syntax(app) {
   const { page } = app;
@@ -46,7 +45,8 @@ async function oneBadFrame(app) {
   await app.replace(...inDraw('if (s.x > 200) s.a.b = 1;'));
   await app.seek(20);
   await app.drag(await app.spot(600, 250), 20, 20);
-  ok('shapes can be dragged on a good frame', !(await app.code()).includes('x: 530, y: 235'));
+  const s = await app.state();
+  ok('shapes can be dragged on a good frame', !(await app.code()).includes('x: 530, y: 235'), `at ${s.at}, ${s.clock}, ${s.error}, note ${await page.textContent('#note')}`);
 }
 
 async function liveError(app) {

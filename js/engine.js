@@ -1209,7 +1209,10 @@
 
   // ------------------------------------------------------------------ dragging shapes
 
-  const DRAG_MS = 50; // for finding the numbers; solving comes on top
+  // For finding the numbers; solving comes on top. The first is for finding the best one. A slow or busy
+  // computer may go on to the second, because a drag that starts late beats one that does nothing.
+  const DRAG_MS = 50;
+  const DRAG_PATIENCE_MS = 1000;
   const SOLVE_MS = 12;
   const CLOSE_ENOUGH = 0.05; // logical pixels
 
@@ -1230,16 +1233,16 @@
       // A nudge that sends the code astray (`if (n === 0) return`, now never true) should fail fast.
       limits.shapes = base.length;
       limits.ops = ops * 4 + 1e5;
-      limits.ms = 20;
+      limits.ms = 100;
 
       const home = shape.site >= 0 ? program.sites[shape.site].from : 0;
       const distance = (l) => Math.abs(l.from - home);
       const nearest = program.literals.slice().sort((a, b) => distance(a) - distance(b));
 
       const oneAxis = handle === 'size' && shape.fn !== 'rect' && shape.fn !== 'ellipse'; // [r, r], [size, size]
+      const usable = (found, axis) => found.some((c) => c.slope[axis] !== 0);
       let candidates = probeAll((l) => Math.max(Math.abs(l.value), 0.01) * 1e-3);
-      const usable = (axis) => candidates.some((c) => c.slope[axis] !== 0);
-      if (program._rounds && !(usable(0) && (oneAxis || usable(1)))) {
+      if (program._rounds && !(usable(candidates, 0) && (oneAxis || usable(candidates, 1)))) {
         // round() and friends swallow small nudges: try whole steps.
         const bold = probeAll((l) => (Number.isInteger(l.value) ? 1 : 0));
         candidates = candidates.concat(bold.filter((b) => !candidates.some((c) => c.literal === b.literal)));
@@ -1252,7 +1255,8 @@
       function probeAll(nudgeOf) {
         const found = [];
         for (const literal of nearest) {
-          if (now() - started > DRAG_MS) break;
+          const spent = now() - started;
+          if (spent > DRAG_PATIENCE_MS || (spent > DRAG_MS && usable(found, 0) && (oneAxis || usable(found, 1)))) break;
           const nudge = nudgeOf(literal);
           if (!nudge) continue;
           // One direction may cross a threshold (`i < 5`) where the other doesn't.
@@ -1430,7 +1434,7 @@
           // Never through zero: a shape with no size can't be grabbed again.
           for (const k of [0, 1]) target[k] = Math.max(target[k], Math.min(origin[k], 1));
         }
-        limits.ms = 20;
+        limits.ms = 100;
         try {
           if (du === 0 && dv === 0) values = start;
           else searchCarefully(target);

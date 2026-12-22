@@ -648,6 +648,19 @@ t('performance', () => {
   assert(dr < 60);
   assert(dr2 < 60);
 });
+t('createDrag: a slow computer still finds a number far from the drawing code', () => {
+  require('../js/demos.js');
+  const p = compile(IOP.demos.game.code), state = p.init();
+  const slowly = (o) => {
+    const until = performance.now() + 8;
+    while (performance.now() < until);
+    return p.render(state, 0, o);
+  };
+  const base = p.render(state, 0), index = base.findIndex((c) => c.fn === 'rect' && c.args[0] === 530);
+  const drag = createDrag(p, slowly, index, 'move');
+  assert(drag, 'nothing found');
+  assert.deepStrictEqual(drag.solve(30, 40).map((v) => v.text), ['560', '275']);
+});
 if (process.argv.includes('-v')) console.log(show.join('\n'));
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -425,8 +425,9 @@
     });
 
     canvas.addEventListener('pointermove', (e) => {
+      if (drag && e.pointerId !== drag.id) return;
+      if (drag && !e.buttons) release(e);   // the button was let go where we couldn't see it
       if (drag) {
-        if (e.pointerId !== drag.id) return;
         const p = toLogical(e.clientX, e.clientY);
         if (pointer) { pointer.x = p.x; pointer.y = p.y; }
         const dx = p.x - drag.x, dy = p.y - drag.y;

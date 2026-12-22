@@ -1,12 +1,10 @@
 // The feedback loop from end to end: scrubbing numbers, time travel, dragging the picture.
-const { ok, run, open } = require('./helpers');
+const { ok, run, each } = require('./helpers');
 
-run(async (browser) => {
-  await Promise.all([game(browser), drawing(browser), original(browser)]);
-});
+run((browser) => each(browser, [game, drawing, original]));
 
-async function game(browser) {
-  const app = await open(browser), { page } = app;
+async function game(app) {
+  const { page } = app;
   let s = await app.state();
   ok('opens on the looping recording', s.clock === 'loop' && s.frames === 201);
   ok('which misses the star', !s.last.gotStar);
@@ -49,15 +47,10 @@ async function game(browser) {
   const after = await app.state();
   ok('numbers can be dragged while running', after.last.x < s.last.x && after.last.vx < -3.7, after.last.vx);
   await page.keyboard.up('ArrowLeft');
-  const frames = await page.evaluate(() => new Promise((done) => {
-    const frame = () => IOP.app.history.startFrame + IOP.app.at, began = performance.now(), from = frame();
-    setTimeout(() => done(((frame() - from) / (performance.now() - began)) * 1000), 1000);
-  }));
-  ok('the game runs at 60 frames a second', frames > 50 && frames < 64, frames.toFixed(1));
 }
 
-async function drawing(browser) {
-  const app = await open(browser), { page } = app;
+async function drawing(app) {
+  const { page } = app;
   await page.click('#mode-drawing');
   await page.selectOption('#sketch', 'face');
   await app.wait();
@@ -72,19 +65,6 @@ async function drawing(browser) {
   await app.seek(300);
   ok('the slider steps through the drawing', (await page.textContent('#moment')) === 'Shape 300 of 812');
 
-  await page.evaluate(() => {
-    globalThis.times = [];
-    const label = document.getElementById('speed');
-    new MutationObserver(() => times.push(parseFloat(label.textContent.match(/[\d.]+/)))).observe(label, { childList: true });
-  });
-  const at = await app.find(3, '23');
-  await page.mouse.move(at.x, at.y);
-  await page.mouse.down();
-  for (let i = 1; i <= 80; i++) { await page.mouse.move(at.x + i * 2, at.y); await app.wait(8); }
-  await page.mouse.up();
-  const times = (await page.evaluate(() => globalThis.times)).sort((a, b) => a - b), middle = times[times.length >> 1];
-  ok('an edit to the tree is drawn within a frame', times.length > 10 && middle < 16, `median ${middle} ms of ${times.length}`);
-
   await app.setClock('live');
   await app.wait(300);
   const s = await app.state();
@@ -92,8 +72,8 @@ async function drawing(browser) {
 }
 
 // The two ways to get the original code back: the round arrow and Reset code.
-async function original(browser) {
-  const app = await open(browser), { page } = app, first = await app.code();
+async function original(app) {
+  const { page } = app, first = await app.code();
   await page.click('#restore');
   ok('nothing to say when the code is unchanged', await page.isHidden('#note'));
   for (const button of ['#restore', '#reset']) {

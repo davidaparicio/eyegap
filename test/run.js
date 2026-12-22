@@ -1,5 +1,5 @@
-// Runs every suite: npm test. The engine goes first, alone, because it also measures speed;
-// the browser suites then run side by side. Only failures are printed in full.
+// Runs every suite in one browser: npm test, or EYEGAP_BROWSER=firefox npm test. The first two measure speed, so each has the machine to itself;
+// the others then run side by side. Only failures are printed in full.
 const { spawn } = require('child_process');
 const path = require('path');
 const { pathToFileURL } = require('url');
@@ -21,7 +21,9 @@ function suite(name, file, env = {}) {
 }
 
 (async () => {
+  console.log(`In ${require('./browser').name}`);
   const engine = await suite('engine', 'engine.test.js');
+  const speed = await suite('speed', 'speed.test.js');
   const rest = await Promise.all([
     suite('editor', 'editor.test.js'),
     suite('stage', 'stage.test.js'),
@@ -30,5 +32,5 @@ function suite(name, file, env = {}) {
     suite('errors', 'errors.test.js'),
     suite('phone', 'phone.test.js'),
   ]);
-  process.exit(engine && rest.every(Boolean) ? 0 : 1);
+  process.exit(engine && speed && rest.every(Boolean) ? 0 : 1);
 })();

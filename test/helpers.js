@@ -1,7 +1,7 @@
 // Shared by the tests that drive the whole app in a real browser.
 const path = require('path');
 const { pathToFileURL } = require('url');
-const { chromium } = require('playwright');
+const { launch, canTouch, sideBySide } = require('./browser');
 
 // EYEGAP_URL points the same tests at another copy, such as eyegap.html or the live demo.
 const url = process.env.EYEGAP_URL || pathToFileURL(path.join(__dirname, '../index.html')).href;
@@ -13,7 +13,7 @@ function ok(name, passed, detail = '') {
 }
 
 async function run(tests) {
-  const browser = await chromium.launch();
+  const browser = await launch();
   try {
     await tests(browser);
   } catch (e) {
@@ -21,6 +21,17 @@ async function run(tests) {
   }
   await browser.close();
   process.exit(failures ? 1 : 0);
+}
+
+// Runs each test on a page of its own, side by side where the browser can keep them apart.
+async function each(browser, tests) {
+  const one = async (test) => {
+    const app = await open(browser);
+    await test(app);
+    await app.page.context().close();
+  };
+  if (sideBySide) return Promise.all(tests.map(one));
+  for (const test of tests) await one(test);
 }
 
 // Opens the app and returns the page with a few shortcuts on it.
@@ -88,4 +99,4 @@ async function open(browser, options = {}) {
   return app;
 }
 
-module.exports = { ok, run, open };
+module.exports = { ok, run, each, open, canTouch };

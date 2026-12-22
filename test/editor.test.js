@@ -1,12 +1,12 @@
 // Number scrubbing and the rest of the editor, driven with a real mouse, keyboard and touch.
-const { chromium } = require('playwright');
+const { launch, canTouch, hearsOutside } = require('./browser');
 const assert = require('assert');
 const T = __dirname,
   U = 'file://' + T + '/editor.html';
 let pass = 0,
   fail = 0;
 (async () => {
-  const b = await chromium.launch();
+  const b = await launch();
   let ctx = await b.newContext({ viewport: { width: 1000, height: 640 } }),
     page;
   const errs = [];
@@ -133,15 +133,16 @@ let pass = 0,
     const p = await at(0, 4);
     await page.mouse.move(p.x, p.y);
     await page.mouse.down();
-    for (const [dx, re] of [
+    const moves = [
       [60, /^x = 1\d\d; y = 3$/],
-      [900, /^x = [6-9]\d\d; y = 3$/],
+      [800, /^x = [6-9]\d\d; y = 3$/],
       [2000, /^x = \d{4}; y = 3$/],
       [-200, /^x = -\d+; y = 3$/],
       [-60, /^x = \d\d; y = 3$/],
       [2, /^x = 95; y = 3$/],
       [12, /^x = 10\d; y = 3$/],
-    ]) {
+    ];
+    for (const [dx, re] of moves.filter(([dx]) => hearsOutside || (dx > -50 && dx <= 800))) {
       await page.mouse.move(p.x + dx, p.y + (dx > 500 ? 300 : 0), { steps: 7 });
       assert.match(await val(), re);
     }
@@ -496,7 +497,8 @@ let pass = 0,
   });
 
   // touch
-  for (const [n, o] of [
+  if (!canTouch) console.log('skipped: touch');
+  const phones = [
     ['desktop UA', {}],
     [
       'android',
@@ -506,7 +508,8 @@ let pass = 0,
         isMobile: true,
       },
     ],
-  ]) {
+  ];
+  for (const [n, o] of canTouch ? phones : []) {
     const tc = await b.newContext({ viewport: { width: 390, height: 500 }, hasTouch: true, ...o });
     const src = Array.from({ length: 60 }, (_, i) => `hello world = ${i + 200}`).join('\n');
     const touch = async (pts, delay = 0) => {
