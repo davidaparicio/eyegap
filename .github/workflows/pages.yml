@@ -30,12 +30,30 @@ jobs:
         env:
           EYEGAP_BROWSER: ${{ matrix.browser }}
 
-  deploy:
-    needs: test
+  # Packed while the tests run, and apart from the deploy job: GitHub needs a moment before it can find
+  # an upload. The name has the attempt in it because a second one of the same name can't be deployed.
+  pack:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    outputs:
+      name: ${{ steps.name.outputs.name }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Collect the site
+        run: |
+          node bundle.js
+          mkdir _site
+          cp -r index.html eyegap.html css js vendor LICENSE _site/
+      - id: name
+        run: echo "name=github-pages-${{ github.run_attempt }}" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          name: ${{ steps.name.outputs.name }}
+
+  deploy:
+    needs: [test, pack]
+    runs-on: ubuntu-latest
     permissions:
-      contents: read
       pages: write
       id-token: write
     # One deployment at a time, and let a running one finish.
@@ -46,13 +64,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/configure-pages@v6
-      - name: Collect the site
-        run: |
-          node bundle.js
-          mkdir _site
-          cp -r index.html eyegap.html css js vendor LICENSE _site/
-      - uses: actions/upload-pages-artifact@v5
       - id: deployment
         uses: actions/deploy-pages@v5
+        with:
+          artifact_name: ${{ needs.pack.outputs.name }}
