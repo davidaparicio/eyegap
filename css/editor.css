@@ -1,0 +1,142 @@
+/*
+ * The code pane. The syntax theme is nearly monochrome on purpose: numbers are the only loud thing on the page,
+ * because numbers are the things you can grab.
+ *
+ * Colours come from the app (--paper --ink --muted --rule --accent --accent-soft --mark --error --error-soft
+ * --string --code-font); the fallbacks only matter if one is missing.
+ */
+
+.CodeMirror.cm-s-iop {
+  height: 100%;
+  background: var(--paper, #fdfcf9);
+  color: var(--ink, #2b2a27);
+  font-family: var(--code-font, ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace);
+  font-size: 15px;
+  line-height: 1.6;
+  font-variant-ligatures: none;
+}
+
+.cm-s-iop .CodeMirror-lines { padding: 14px 0 40vh; }
+.cm-s-iop pre.CodeMirror-line,
+.cm-s-iop pre.CodeMirror-line-like { padding: 0 24px 0 10px; font-variant-ligatures: none; }
+
+/* ---- gutter ---- */
+
+.cm-s-iop .CodeMirror-gutters { background: var(--paper, #fdfcf9); border-right: 0; }
+.cm-s-iop .iop-gutter { width: 16px; }
+.cm-s-iop .CodeMirror-linenumber {
+  min-width: 22px;
+  padding: 0 8px 0 0;
+  color: var(--muted, #8a867c);
+  font-size: 12px;
+  line-height: 24px;             /* the code's 15px x 1.6, so numbers sit level with their line */
+  opacity: .7;
+}
+
+/* ---- syntax ---- */
+
+.cm-s-iop .cm-keyword { font-weight: 600; }
+.cm-s-iop .cm-def { font-weight: 500; }
+.cm-s-iop .cm-comment { color: var(--muted, #8a867c); font-style: italic; }
+.cm-s-iop .cm-string,
+.cm-s-iop .cm-string-2 { color: var(--string, #4c7a5b); }
+
+.cm-s-iop .cm-number:not(.cm-property),
+.cm-s-iop .cm-sign { color: var(--accent, #c2410c); }
+
+.cm-s-iop .cm-number:not(.cm-property),
+.cm-s-iop .cm-sign {
+  text-decoration: underline dotted 1px;
+  text-decoration-color: var(--accent, #c2410c);
+  text-decoration-color: color-mix(in srgb, var(--accent, #c2410c) 50%, transparent);
+  text-underline-offset: 4px;
+  text-decoration-skip-ink: none;
+}
+
+.cm-s-iop .CodeMirror-matchingbracket {
+  color: inherit;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px var(--muted, #8a867c);
+}
+.cm-s-iop .CodeMirror-nonmatchingbracket { color: var(--error, #b3261e); }
+
+/* ---- caret and selection ---- */
+
+.cm-s-iop .CodeMirror-cursor { border-left: 2px solid var(--ink, #2b2a27); }
+.cm-s-iop .CodeMirror-selected,
+.cm-s-iop .CodeMirror-line::selection,
+.cm-s-iop .CodeMirror-line > span::selection,
+.cm-s-iop .CodeMirror-line > span > span::selection {
+  background: rgba(128, 128, 128, .25);
+  background: color-mix(in srgb, var(--ink, #2b2a27) 14%, transparent);
+}
+
+/* ---- lines pointed at from outside ---- */
+
+.cm-s-iop .iop-highlight-line { background: var(--mark, #fff1c2); }
+.cm-s-iop .iop-error-line { background: var(--error-soft, #fbe4e1); }
+.cm-s-iop .iop-error-dot {
+  width: 8px;
+  height: 8px;
+  margin: 8px 0 0 5px;
+  border-radius: 50%;
+  background: var(--error, #b3261e);
+}
+
+/* ---- the number under your hand ----
+   Hover: a pill behind the text plus a double-headed arrow in the gap below it. Held: the pill lights up.
+   Neither takes part in layout, so the code never shifts. */
+
+.iop-pill {
+  position: absolute;
+  z-index: 1;                    /* above line backgrounds, below the text (2) */
+  box-sizing: border-box;
+  pointer-events: none;
+}
+.iop-pill[hidden] { display: none; }
+
+.iop-pill::before {
+  content: "";
+  position: absolute;
+  inset: 1px -3px 1px;
+  border-radius: 5px;
+  background: var(--accent-soft, #fde3d3);
+}
+
+.iop-pill.is-scrubbing::before,
+.iop-pill.is-editing::before {
+  inset: 2px -2px 1px;
+  box-shadow: 0 0 0 1.5px var(--accent, #c2410c), 0 0 12px 1px var(--accent, #c2410c);
+  box-shadow: 0 0 0 1.5px var(--accent, #c2410c),
+              0 0 12px 2px color-mix(in srgb, var(--accent, #c2410c) 45%, transparent);
+}
+
+.iop-pill.is-hover::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -5px;
+  width: max(100% + 10px, 22px);
+  height: 7px;
+  transform: translateX(-50%);
+  background: var(--accent, #c2410c);
+  /* arrowhead, arrowhead, shaft */
+  --head-left: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 5 7'%3E%3Cpath d='M5 0v7L0 3.5z'/%3E%3C/svg%3E");
+  --head-right: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 5 7'%3E%3Cpath d='M0 0v7l5-3.5z'/%3E%3C/svg%3E");
+  --shaft: linear-gradient(#000, #000);
+  -webkit-mask: var(--head-left) left / 5px 7px no-repeat, var(--head-right) right / 5px 7px no-repeat,
+                var(--shaft) center / calc(100% - 8px) 1.5px no-repeat;
+  mask: var(--head-left) left / 5px 7px no-repeat, var(--head-right) right / 5px 7px no-repeat,
+        var(--shaft) center / calc(100% - 8px) 1.5px no-repeat;
+}
+
+.iop-over-number .CodeMirror-lines,
+.iop-over-number .CodeMirror-lines * { cursor: ew-resize; }
+
+/* The gesture may roam over the whole window. */
+body.scrubbing,
+body.scrubbing * {
+  cursor: ew-resize !important;
+  -webkit-user-select: none !important;
+  user-select: none !important;
+}

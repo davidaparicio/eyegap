@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Eyegap</title>
+<meta name="claude:search" content="Eyegap is a live-coding playground in the spirit of Bret Victor's Inventing on Principle talk. Code sits on the left, its picture on the right, with no run button. Drag any number in the code to change it, drag shapes in the picture to rewrite the code, and scrub a small platform game back and forward through time. White or deep teal editor beside a dusk-coloured scene.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:ital,wght@0,400;0,600;0,700;1,400&display=swap">
+<link rel="stylesheet" href="vendor/codemirror.css">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/editor.css">
+</head>
+<body>
+<main>
+  <section id="code" aria-label="Code">
+    <header>
+      <h1>Eyegap</h1>
+      <div id="modes" role="group" aria-label="Example">
+        <button type="button" id="mode-game" data-mode="game" aria-pressed="true">Game</button>
+        <button type="button" id="mode-drawing" data-mode="drawing" aria-pressed="false">Drawing</button>
+      </div>
+      <label id="sketch-field" hidden>
+        <span class="sr">Drawing to show</span>
+        <select id="sketch">
+          <option value="tree">Blossom tree</option>
+          <option value="face">Face</option>
+          <option value="seeds">Sunflower</option>
+        </select>
+      </label>
+    </header>
+    <div id="editor"></div>
+    <footer>
+      <p id="hint"></p>
+      <button type="button" id="undo">Undo</button>
+      <button type="button" id="reset">Reset code</button>
+    </footer>
+  </section>
+
+  <section id="picture" aria-label="Picture">
+    <div id="stage">
+      <canvas id="canvas" role="img" aria-label="Live picture drawn by the code"></canvas>
+      <p id="error" role="status" hidden></p>
+      <p id="note" role="status" hidden></p>
+      <div id="pad" aria-label="Game controls">
+        <button type="button" data-key="left" aria-label="Run left"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <button type="button" data-key="right" aria-label="Run right"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+        <button type="button" data-key="jump" aria-label="Jump"><svg viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/></svg></button>
+      </div>
+    </div>
+    <div id="time">
+      <div id="transport">
+        <button type="button" id="back" aria-label="Back one step"><svg viewBox="0 0 24 24"><path d="M17 6l-8 6 8 6zM6 6v12"/></svg></button>
+        <button type="button" id="play" aria-label="Pause"><svg viewBox="0 0 24 24"><path id="play-icon" d="M8 5v14M16 5v14"/></svg></button>
+        <button type="button" id="forward" aria-label="Forward one step"><svg viewBox="0 0 24 24"><path d="M7 6l8 6-8 6zM18 6v12"/></svg></button>
+        <button type="button" id="loop" aria-pressed="false">Loop</button>
+        <p id="moment"></p>
+      </div>
+      <div id="track">
+        <canvas id="strip" aria-hidden="true"></canvas>
+        <input type="range" id="scrub" min="0" max="599" value="0" step="1" aria-label="Moment in time">
+      </div>
+      <dl id="state" aria-label="Values at this moment"></dl>
+      <p id="speed">Every edit is drawn in the next frame.</p>
+    </div>
+  </section>
+</main>
+<script src="vendor/acorn.js"></script>
+<script src="vendor/codemirror.js"></script>
+<script src="vendor/cm-javascript.js"></script>
+<script src="vendor/cm-matchbrackets.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/shapes.js"></script>
+<script src="js/stage.js"></script>
+<script src="js/editor.js"></script>
+<script src="js/demos.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

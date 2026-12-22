@@ -1,0 +1,101 @@
+:root {
+  color-scheme: light dark;
+  --paper: light-dark(#ffffff, #0f252d);
+  --ink: light-dark(#17323c, #dcebea);
+  --muted: light-dark(#5b747d, #8fabb0);
+  --rule: light-dark(#dbe5e6, #234049);
+  --accent: light-dark(#d3215c, #ff86a4);
+  --accent-soft: light-dark(#fde3ea, #4a2a3b);
+  --string: light-dark(#1b756f, #84cfc3);
+  --mark: light-dark(#e4f1f1, #1b3d47);
+  --error: light-dark(#b3261e, #ff9a8a);
+  --error-soft: light-dark(#fdebe8, #45262a);
+  --code-font: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  /* The time panel belongs to the picture, so it keeps its colours in both themes. */
+  --deep: #123540;
+  --deep-line: #2b5561;
+  --deep-ink: #e6f1f0;
+  --deep-muted: #9dbbc0;
+  --pink: #f2769a;
+}
+:root[data-theme=light] { color-scheme: light }
+:root[data-theme=dark] { color-scheme: dark }
+
+* { box-sizing: border-box; min-width: 0 }
+html, body { height: 100% }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.45 'Instrument Sans', system-ui, sans-serif; overflow: hidden }
+[hidden] { display: none !important }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+
+main { height: 100%; display: grid; grid-template-columns: minmax(0, 46fr) minmax(0, 54fr) }
+
+/* Code side */
+#code { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0 }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 16px; border-bottom: 1px solid var(--rule) }
+h1 { margin: 0 auto 0 0; font-size: 17px; font-weight: 600; letter-spacing: -.01em }
+#editor { min-height: 0; overflow: hidden }
+footer { display: flex; align-items: center; gap: 8px; padding: 6px 16px; border-top: 1px solid var(--rule); color: var(--muted); font-size: 14px }
+#hint { margin: 0 auto 0 0 }
+
+button, select { font: inherit; font-weight: 500; color: inherit; background: none; border: 0; border-radius: 8px; min-height: 40px; padding: 0 12px; cursor: pointer; white-space: nowrap }
+button:hover { background: var(--mark) }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+#modes { display: flex; border: 1px solid var(--rule); border-radius: 10px; padding: 2px }
+#modes button { min-height: 36px }
+#modes button[aria-pressed=true] { background: var(--ink); color: var(--paper) }
+select { border: 1px solid var(--rule); border-radius: 10px; min-height: 42px; background: var(--paper) }
+footer button { color: var(--ink); padding: 0 10px }
+
+/* Picture side */
+#picture { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; background: var(--deep); color: var(--deep-ink) }
+#stage { position: relative; min-height: 0; overflow: hidden }
+#canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; transition: opacity .12s }
+#stage.broken #canvas { opacity: .42 }
+#error, #note { position: absolute; left: 12px; right: 12px; top: 12px; margin: 0 auto; width: fit-content; max-width: calc(100% - 24px); padding: 7px 14px; border-radius: 8px; font-weight: 500; pointer-events: none; overflow-wrap: anywhere }
+#error { background: #b3261e; color: #fff }
+#error.soft { background: var(--deep); color: var(--deep-ink) }
+#note { top: auto; bottom: 12px; background: var(--deep); color: var(--deep-ink) }
+#pad { display: none; position: absolute; left: 12px; right: 12px; bottom: 12px; gap: 10px }
+#pad button { width: 56px; height: 56px; padding: 14px; border-radius: 50%; background: #123540cc; color: #fff; touch-action: none; user-select: none; -webkit-user-select: none }
+#pad button:last-child { margin-left: auto }
+@media (pointer: coarse) { .game #pad { display: flex } }
+svg { width: 22px; height: 22px; display: block; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round }
+#pad svg { width: 28px; height: 28px }
+
+/* Time */
+#time { padding: 8px 16px 12px }
+#transport { display: flex; align-items: center; gap: 2px }
+#time button { min-width: 44px; min-height: 44px; padding: 0 11px }
+#time button:hover { background: var(--deep-line) }
+#time button:focus-visible, #scrub:focus-visible { outline-color: var(--deep-ink) }
+#loop[aria-pressed=true] { color: #17323c; background: var(--pink) !important; min-height: 34px !important; margin: 5px 0 }
+#moment { margin: 0 0 0 auto; text-align: right; font-variant-numeric: tabular-nums }
+#track { position: relative; height: 52px; margin-top: 4px }
+#strip { position: absolute; inset: 0; width: 100%; height: 100% }
+#scrub { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; background: none; appearance: none; -webkit-appearance: none; cursor: ew-resize; border-radius: 4px; touch-action: none }
+/* The thumb is the playhead. Its 14px width is also in app.js (THUMB). */
+#scrub::-webkit-slider-runnable-track { height: 52px; background: none }
+#scrub::-moz-range-track { height: 52px; background: none }
+#scrub::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 52px; border: 0; background: linear-gradient(#fff, #fff) 50% 0 / 14px 9px no-repeat, linear-gradient(#fff, #fff) 50% 0 / 2px 100% no-repeat; border-radius: 3px }
+#scrub::-moz-range-thumb { width: 14px; height: 52px; border: 0; background: linear-gradient(#fff, #fff) 50% 0 / 14px 9px no-repeat, linear-gradient(#fff, #fff) 50% 0 / 2px 100% no-repeat; border-radius: 3px }
+#state { display: flex; gap: 4px 16px; margin: 8px 0 0; height: 42px; overflow: hidden; flex-wrap: wrap; align-content: start; font: 14px/21px var(--code-font); font-variant-numeric: tabular-nums }
+#state div { display: flex; gap: 6px }
+#state dt { color: var(--deep-muted) }
+#state dd { margin: 0; white-space: pre }
+#speed { margin: 4px 0 0; color: var(--deep-muted); font-size: 14px; font-variant-numeric: tabular-nums }
+
+@media (max-width: 760px) {
+  main { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 56fr) minmax(0, 44fr) }
+  #picture { order: -1 }
+  #time { padding: 2px 16px 8px }
+  #track { height: 40px }
+  #scrub::-webkit-slider-runnable-track, #scrub::-webkit-slider-thumb { height: 40px }
+  #scrub::-moz-range-track, #scrub::-moz-range-thumb { height: 40px }
+  #speed { display: none }
+  #state { height: 26px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-top: 4px }
+  #state div { flex: none }
+  header { padding-block: 6px }
+  footer { padding-block: 2px }
+}
+@media (max-width: 460px) { h1 { width: 0; margin: 0; overflow: hidden; white-space: nowrap } #hint { font-size: 13px } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important } }
