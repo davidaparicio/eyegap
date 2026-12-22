@@ -48,4 +48,6 @@ A drawing is just top-level code. A game has `init()`, `update(s, input)` and `d
 - Your code runs in the page. Endless loops are stopped, but this is not a security sandbox, so don't paste in code you don't trust.
 - A drawing can have up to 30,000 shapes, and the game remembers its last 10 seconds.
 
-Uses [CodeMirror 5](https://codemirror.net/5/) and [Acorn](https://github.com/acornjs/acorn), both under the MIT licence, included in `vendor/`.
+## Licence
+
+[MIT](LICENSE). Uses [CodeMirror 5](https://codemirror.net/5/) and [Acorn](https://github.com/acornjs/acorn), both under the MIT licence, included in `vendor/`.
