@@ -26,7 +26,7 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps ${{ matrix.browser }}
       - run: npm run bundle
-      - run: npm test
+      - run: xvfb-run -a npm test     # Firefox needs a screen for WebGL
         env:
           EYEGAP_BROWSER: ${{ matrix.browser }}
 

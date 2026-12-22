@@ -144,14 +144,14 @@
       ctx.stroke();
     }
 
-    // Highlighting background() means framing the whole element.
+    // Highlighting a backdrop means framing the whole element.
     function frame(inset) {
       const p = view.px * inset, k = view.scale;
       ctx.rect(-view.ox / k + p, -view.oy / k + p, view.w / k - 2 * p, view.h / k - 2 * p);
     }
 
     function trace(cmd, gap) {
-      if (cmd.fn === 'background') frame(3);
+      if (shapes.isBackdrop(cmd)) frame(3);
       else shapes.outline(ctx, cmd, gap * view.px);
     }
 
@@ -181,7 +181,7 @@
       for (const [style, grow] of [['#2b2d3c', 2.75], ['#fff', 1.9]]) {
         for (const i of lit) {
           const cmd = list[i];
-          if (cmd.fn === 'background') continue;
+          if (shapes.isBackdrop(cmd)) continue;
           const ink = shapes.strokeOf(cmd) != null ? cmd.lineWidth || 1 : 0;
           shapes.paint(ctx, {
             fn: cmd.fn, args: cmd.args, alpha: 1, stroke: style, lineWidth: ink + 2 * grow * view.px,
@@ -332,7 +332,7 @@
       for (const share of [0.4, 1]) {
         for (let i = shown() - 1; i >= 0; i--) {
           const cmd = list[i];
-          if (cmd.fn === 'background') break; // hides whatever came before
+          if (shapes.isBackdrop(cmd)) break; // hides whatever came before
           const b = shapes.bounds(cmd);
           if (x < b[0] - reach || x > b[2] + reach || y < b[1] - reach || y > b[3] + reach) continue;
           const margin = Math.min(reach * share, Math.max(0, reach - halfThickness(cmd)));

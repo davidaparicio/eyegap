@@ -52,6 +52,7 @@
   let list = null; // display list being filled, or null when nothing is being drawn
   let instances = []; // per site: how often it ran in this render
   let sites = [];
+  let drawing = null; // the program that is being drawn
   let fillColor = null;
   let strokeColor = null;
   let strokeWidth = 1;
@@ -76,6 +77,7 @@
 
   function beginDrawing(program) {
     list = [];
+    drawing = program;
     sites = program.sites;
     instances = new Array(sites.length + 1).fill(0);
     fillColor = '#222';
@@ -269,6 +271,30 @@
         if (!Number.isFinite(flat[i])) throw badNumber('poly', `${i % 2 ? 'y' : 'x'}${i >> 1}`, flat[i], this);
       }
       push('poly', this, [flat]);
+    },
+    /** Pixels worked out on the graphics card, see shader.js. `values` become numbers of the same name in the GLSL. */
+    shader(code, values = {}) {
+      if (list === null) return;
+      const at = (typeof this === 'number' && sites[this]) || {};
+      const fail = (message) => new CodeError(message, at.line, at.col);
+      if (typeof code !== 'string') throw fail(`shader() needs GLSL code as text, but got ${describe(code)}`);
+      if (values === null || typeof values !== 'object' || Array.isArray(values)) {
+        throw fail(`shader() needs its values like { size: 3 }, but got ${describe(values)}`);
+      }
+      const args = [];
+      const parts = [];
+      for (const name of Object.keys(values)) {
+        const value = values[name];
+        const numbers = Array.isArray(value) ? value : [value];
+        if (!/^[a-z]\w*$/i.test(name)) throw fail(`shader() can't use ${name} as a name in GLSL`);
+        if (numbers.length < 1 || numbers.length > 4) throw fail(`shader() takes lists of up to 4 numbers, but ${name} has ${numbers.length}`);
+        for (const v of numbers) if (!Number.isFinite(v)) throw badNumber('shader', name, v, this);
+        args.push(...numbers);
+        parts.push([name, numbers.length]);
+      }
+      push('shader', this, args);
+      const from = drawing.source.indexOf(code); // to report a mistake in the GLSL on the right line
+      Object.assign(list[list.length - 1], { code, values: parts, codeLine: from < 0 ? null : drawing._at(from).line });
     },
   };
 
@@ -1165,7 +1191,7 @@
     const a = cmd.args;
     switch (handle) {
       case 'move':
-        if (cmd.fn === 'background') return null;
+        if (cmd.fn === 'background' || cmd.fn === 'shader') return null;
         if (cmd.fn === 'poly') return a[0].length >= 2 ? [a[0][0], a[0][1]] : null;
         return cmd.fn === 'text' ? [a[1], a[2]] : [a[0], a[1]];
       case 'size':

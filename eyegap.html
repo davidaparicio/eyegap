@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Eyegap</title>
-<meta name="claude:search" content="Eyegap is a live-coding playground in the spirit of Bret Victor's Inventing on Principle talk. Code sits on the left, its picture on the right, with no run button. Drag any number in the code to change it, drag shapes in the picture to rewrite the code, and scrub a small platform game back and forward through time. White or deep teal editor beside a dusk-coloured scene.">
+<meta name="claude:search" content="Eyegap is a live-coding playground in the spirit of Bret Victor's Inventing on Principle talk. Code sits on the left, its picture on the right, with no run button. Drag any number in the code to change it, drag shapes in the picture to rewrite the code, and scrub a platform game, a pendulum, a fountain or a black hole back and forward through time. Share your version as a link. White or deep teal editor beside a dusk-coloured scene.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:ital,wght@0,400;0,600;0,700;1,400&display=swap">
@@ -402,6 +402,8 @@ button:hover { background: var(--mark) }
 #modes button[aria-pressed=true] { background: var(--ink); color: var(--paper) }
 select { border: 1px solid var(--rule); border-radius: 10px; min-height: 42px; background: var(--paper) }
 footer button { color: var(--ink); padding: 0 10px }
+#link { flex: 1; font: inherit; color: var(--ink); background: var(--paper); border: 1px solid var(--rule); border-radius: 8px; min-height: 36px; padding: 0 10px }
+#link:not([hidden]) ~ button:not(#share), #hint:has(+ #link:not([hidden])) { display: none }
 
 /* Picture side */
 #picture { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; background: var(--deep); color: var(--deep-ink) }
@@ -454,7 +456,9 @@ svg { width: 22px; height: 22px; display: block; fill: none; stroke: currentColo
   header { padding-block: 6px }
   footer { padding-block: 2px }
 }
-@media (max-width: 460px) { h1 { width: 0; margin: 0; overflow: hidden; white-space: nowrap } #hint { font-size: 13px } #ago { display: none } }
+@media (max-width: 460px) { h1 { width: 0; margin: 0; overflow: hidden; white-space: nowrap } #hint { font-size: 13px } #ago { display: none }
+  header { flex-wrap: nowrap; column-gap: 8px } h1 { margin-right: -8px !important } #modes { flex: none } #modes button { padding: 0 7px } #sketch-field { flex: 0 1 auto } #sketch { width: 100%; padding: 0 4px }
+  #reset { display: none } /* the round arrow beside Loop does the same */ }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important } }
 
 </style>
@@ -611,22 +615,21 @@ body.scrubbing * {
       <h1>Eyegap</h1>
       <div id="modes" role="group" aria-label="Example">
         <button type="button" id="mode-game" data-mode="game" aria-pressed="true">Game</button>
+        <button type="button" id="mode-motion" data-mode="motion" aria-pressed="false">Motion</button>
         <button type="button" id="mode-drawing" data-mode="drawing" aria-pressed="false">Drawing</button>
       </div>
       <label id="sketch-field" hidden>
-        <span class="sr">Drawing to show</span>
-        <select id="sketch">
-          <option value="tree">Blossom tree</option>
-          <option value="face">Face</option>
-          <option value="seeds">Sunflower</option>
-        </select>
+        <span class="sr">Example to show</span>
+        <select id="sketch"></select>
       </label>
     </header>
     <div id="editor"></div>
     <footer>
       <p id="hint"></p>
+      <input id="link" type="text" readonly hidden aria-label="Link to this code">
       <button type="button" id="undo">Undo</button>
       <button type="button" id="reset">Reset code</button>
+      <button type="button" id="share">Share</button>
     </footer>
   </section>
 
@@ -18136,6 +18139,7 @@ CodeMirror.defineMIME("application/typescript", { name: "javascript", typescript
   let list = null; // display list being filled, or null when nothing is being drawn
   let instances = []; // per site: how often it ran in this render
   let sites = [];
+  let drawing = null; // the program that is being drawn
   let fillColor = null;
   let strokeColor = null;
   let strokeWidth = 1;
@@ -18160,6 +18164,7 @@ CodeMirror.defineMIME("application/typescript", { name: "javascript", typescript
 
   function beginDrawing(program) {
     list = [];
+    drawing = program;
     sites = program.sites;
     instances = new Array(sites.length + 1).fill(0);
     fillColor = '#222';
@@ -18353,6 +18358,30 @@ CodeMirror.defineMIME("application/typescript", { name: "javascript", typescript
         if (!Number.isFinite(flat[i])) throw badNumber('poly', `${i % 2 ? 'y' : 'x'}${i >> 1}`, flat[i], this);
       }
       push('poly', this, [flat]);
+    },
+    /** Pixels worked out on the graphics card, see shader.js. `values` become numbers of the same name in the GLSL. */
+    shader(code, values = {}) {
+      if (list === null) return;
+      const at = (typeof this === 'number' && sites[this]) || {};
+      const fail = (message) => new CodeError(message, at.line, at.col);
+      if (typeof code !== 'string') throw fail(`shader() needs GLSL code as text, but got ${describe(code)}`);
+      if (values === null || typeof values !== 'object' || Array.isArray(values)) {
+        throw fail(`shader() needs its values like { size: 3 }, but got ${describe(values)}`);
+      }
+      const args = [];
+      const parts = [];
+      for (const name of Object.keys(values)) {
+        const value = values[name];
+        const numbers = Array.isArray(value) ? value : [value];
+        if (!/^[a-z]\w*$/i.test(name)) throw fail(`shader() can't use ${name} as a name in GLSL`);
+        if (numbers.length < 1 || numbers.length > 4) throw fail(`shader() takes lists of up to 4 numbers, but ${name} has ${numbers.length}`);
+        for (const v of numbers) if (!Number.isFinite(v)) throw badNumber('shader', name, v, this);
+        args.push(...numbers);
+        parts.push([name, numbers.length]);
+      }
+      push('shader', this, args);
+      const from = drawing.source.indexOf(code); // to report a mistake in the GLSL on the right line
+      Object.assign(list[list.length - 1], { code, values: parts, codeLine: from < 0 ? null : drawing._at(from).line });
     },
   };
 
@@ -19249,7 +19278,7 @@ CodeMirror.defineMIME("application/typescript", { name: "javascript", typescript
     const a = cmd.args;
     switch (handle) {
       case 'move':
-        if (cmd.fn === 'background') return null;
+        if (cmd.fn === 'background' || cmd.fn === 'shader') return null;
         if (cmd.fn === 'poly') return a[0].length >= 2 ? [a[0][0], a[0][1]] : null;
         return cmd.fn === 'text' ? [a[1], a[2]] : [a[0], a[1]];
       case 'size':
@@ -19567,6 +19596,191 @@ CodeMirror.defineMIME("application/typescript", { name: "javascript", typescript
 </script>
 <script>
 /*
+ * shader.js - pictures worked out pixel by pixel on the graphics card, for shader(code, values).
+ *
+ * The user's GLSL has a function `vec3 pixel(vec2 p)`, where p is a place on the same 800 x 600 page that
+ * circle() and friends use. Every entry of `values` is a uniform, so dragging a number in the
+ * JavaScript never recompiles anything.
+ *
+ * How heavy that is depends on the code and the machine, so the cost is measured, and the picture is
+ * made with as many pixels as fit in BUDGET_MS and then stretched.
+ */
+(function () {
+  'use strict';
+
+  const IOP = (globalThis.IOP = globalThis.IOP || {});
+
+  const BUDGET_MS = 8;          // half of a frame
+  const FEWEST = 30000;         // pixels; any blurrier and there is nothing left to see
+  const MEASURE_EVERY = 10;     // draws; measuring makes the page wait for the graphics card
+  const KEEP = 6;               // compiled programs
+  const OURS = 1000000;         // line number from which the GLSL is ours, not the user's
+
+  let canvas = null, gl = null;
+  let programs = new Map();     // GLSL -> {program, places} or {problem}
+  let last = {};                // what the canvas shows
+  let size = 0, draws = 0;      // pixels that fit in the budget, and draws since the program changed
+
+  function forget() {
+    canvas = gl = null;
+    programs = new Map();
+    last = {};
+  }
+
+  function start() {
+    if (gl) return true;
+    canvas = document.createElement('canvas');
+    gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, preserveDrawingBuffer: true });
+    if (!gl) return false;
+    const mine = canvas;
+    canvas.addEventListener('webglcontextlost', () => { if (mine === canvas) forget(); });
+    return true;
+  }
+
+  // ---------------------------------------------------------------- compiling
+
+  const TYPES = [null, 'float', 'vec2', 'vec3', 'vec4'];
+
+  function wrap(cmd) {
+    const uniforms = cmd.values.map(([name, parts]) => `uniform ${TYPES[parts]} ${name};`).join('\n');
+    return `#version 300 es
+precision highp float;
+precision highp int;
+uniform vec4 _page;
+uniform float _tall;
+out vec4 _ink;
+${uniforms}
+#line 1
+${cmd.code}
+#line ${OURS}
+void main() { _ink = vec4(pixel(vec2(gl_FragCoord.x, _tall - gl_FragCoord.y) * _page.xy + _page.zw), 1.0); }`;
+  }
+
+  function build(cmd) {
+    const code = wrap(cmd);
+    let made = programs.get(code);
+    if (made) return made;
+    made = compile(code, cmd);
+    programs.set(code, made);
+    if (programs.size > KEEP) {
+      const [oldest, { program }] = programs.entries().next().value;
+      if (program) gl.deleteProgram(program);
+      programs.delete(oldest);
+    }
+    return made;
+  }
+
+  function compile(code, cmd) {
+    const program = gl.createProgram();
+    const corners = '#version 300 es\nvoid main() { gl_Position = vec4(vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4.0 - 1.0, 0.0, 1.0); }';
+    const parts = [[gl.VERTEX_SHADER, corners], [gl.FRAGMENT_SHADER, code]].map(([type, text]) => {
+      const part = gl.createShader(type);
+      gl.shaderSource(part, text);
+      gl.compileShader(part);
+      gl.attachShader(program, part);
+      return part;
+    });
+    gl.linkProgram(program);
+    const works = gl.getProgramParameter(program, gl.LINK_STATUS);
+    const log = works ? '' : gl.getShaderInfoLog(parts[1]) || gl.getProgramInfoLog(program) || '';
+    for (const part of parts) gl.deleteShader(part);
+    if (!works) {
+      gl.deleteProgram(program);
+      return { problem: explain(log) };
+    }
+    const place = (name) => gl.getUniformLocation(program, name);
+    return { program, page: place('_page'), tall: place('_tall'), places: cmd.values.map(([name]) => place(name)) };
+  }
+
+  /** The first complaint of the GLSL compiler -> {message, line}, line counted within the user's GLSL. */
+  function explain(log) {
+    const found = /ERROR:\s*\d+:(\d+):\s*(.*)/.exec(log);
+    if (!found) return { message: 'The graphics card refuses this GLSL', line: null };
+    const line = Number(found[1]), message = found[2].replace(/^'' : /, '').replace(/\0/g, '').trim();
+    if (line < OURS) return { message: `GLSL: ${message}`, line };
+    return {
+      message: /pixel/.test(message) ? 'The GLSL needs a function vec3 pixel(vec2 p)' : 'The GLSL is not finished. Is a } missing?',
+      line: null,
+    };
+  }
+
+  /** Throws, with a line, if a picture has a shader that can't be drawn. */
+  function check(list) {
+    for (const cmd of list) {
+      if (cmd.fn !== 'shader') continue;
+      const { problem } = start() ? build(cmd) : { problem: { message: 'shader() needs WebGL 2, which is missing or turned off in this browser', line: null } };
+      if (!problem) continue;
+      const line = problem.line && cmd.codeLine ? cmd.codeLine + problem.line - 1 : cmd.line;
+      throw Object.assign(new Error(problem.message), { line });
+    }
+  }
+
+  // ---------------------------------------------------------------- drawing
+
+  function draw(made, cmd, view, pixels) {
+    const share = Math.min(1, Math.sqrt(pixels / (view.w * view.h)));
+    const w = Math.max(1, Math.round(view.w * share)), h = Math.max(1, Math.round(view.h * share));
+    if (canvas.width !== w) canvas.width = w;
+    if (canvas.height !== h) canvas.height = h;
+    gl.viewport(0, 0, w, h);
+    gl.useProgram(made.program);
+    gl.uniform4f(made.page, view.w / w / view.scale, view.h / h / view.scale, -view.ox / view.scale, -view.oy / view.scale);
+    gl.uniform1f(made.tall, h);
+    let from = 0;
+    cmd.values.forEach(([, parts], i) => {
+      gl[`uniform${parts}fv`](made.places[i], cmd.args.slice(from, from + parts));
+      from += parts;
+    });
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  // Reading a pixel back is the one way to find out in every browser when the card is done.
+  const pixel = new Uint8Array(4);
+  function timed(...args) {
+    const began = performance.now();
+    draw(...args);
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+    return Math.max(0.5, performance.now() - began);     // some browsers only count whole milliseconds
+  }
+
+  function render(made, cmd, view) {
+    const all = view.w * view.h;
+    if (made !== last.made) {
+      // Start small, so that a slow machine isn't stuck on its first picture. The very first draw is slower than the rest.
+      timed(made, cmd, view, 1);
+      let tried = FEWEST, ms = timed(made, cmd, view, tried);
+      while (ms < BUDGET_MS / 4 && tried < all) { tried *= 4; ms = timed(made, cmd, view, tried); }
+      size = Math.max(FEWEST, (Math.min(tried, all) / ms) * BUDGET_MS);
+      draws = 0;
+    }
+    if (++draws % MEASURE_EVERY) return draw(made, cmd, view, size);
+    const ms = timed(made, cmd, view, size), fits = Math.max(FEWEST, (Math.min(size, all) / ms) * BUDGET_MS);
+    if (fits < size * 0.75 || fits > size * 1.3) size = fits;    // small changes would only make it flicker
+  }
+
+  function paint(ctx, cmd) {
+    const { width: w, height: h } = ctx.canvas, { a: scale, e: ox, f: oy } = ctx.getTransform();
+    if (!w || !h || !start() || gl.isContextLost()) return;
+    const made = build(cmd);
+    if (made.problem) return;                            // check() has reported it
+    const key = [w, h, scale, ox, oy, ...cmd.args].join();
+    if (made !== last.made || key !== last.key) {        // hovering repaints, but changes nothing in here
+      render(made, cmd, { w, h, scale, ox, oy });
+      last = { made, key };
+    }
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(canvas, 0, 0, w, h);
+    ctx.restore();
+  }
+
+  IOP.shader = { check, paint, get pixels() { return canvas ? canvas.width * canvas.height : 0; } };
+})();
+
+</script>
+<script>
+/*
  * shapes.js - what each drawing command looks like, and where it is.
  *
  * Works on Cmd objects ({fn, args, fill, stroke, lineWidth, alpha, ...}) produced by the
@@ -19780,6 +19994,10 @@ CodeMirror.defineMIME("application/typescript", { name: "javascript", typescript
         paintBackground(ctx, a[0], a[1]);
         break;
 
+      case 'shader':
+        IOP.shader.paint(ctx, cmd);
+        break;
+
       case 'circle':
         ctx.beginPath();
         ctx.arc(a[0], a[1], Math.abs(a[2]), 0, TAU); // a negative radius would throw
@@ -19847,6 +20065,9 @@ CodeMirror.defineMIME("application/typescript", { name: "javascript", typescript
     }
   }
 
+  /** Covers everything that was drawn before it, and can't be taken hold of. */
+  const isBackdrop = (cmd) => cmd.fn === 'background' || cmd.fn === 'shader';
+
   // ---------------------------------------------------------------- bounds
 
   function pathBounds(pts, pad) {
@@ -19884,7 +20105,7 @@ CodeMirror.defineMIME("application/typescript", { name: "javascript", typescript
         return pathBounds(a[0], pad);
       case 'text':
         return [a[1], a[2] - a[3] * 0.8, a[1] + textWidth(String(a[0]), a[3]), a[2] + a[3] * 0.22];
-      default: // background
+      default: // a backdrop
         return [-Infinity, -Infinity, Infinity, Infinity];
     }
   }
@@ -19896,7 +20117,7 @@ CodeMirror.defineMIME("application/typescript", { name: "javascript", typescript
   function hit(cmd, x, y, tol) {
     const filled = fillOf(cmd) != null;
     if ((!filled && strokeOf(cmd) == null) || alphaOf(cmd) === 0) return false;
-    if (cmd.fn === 'background') return true;
+    if (isBackdrop(cmd)) return true;
 
     const b = bounds(cmd);
     if (!(x >= b[0] - tol && x <= b[2] + tol && y >= b[1] - tol && y <= b[3] + tol)) return false;
@@ -20031,7 +20252,7 @@ CodeMirror.defineMIME("application/typescript", { name: "javascript", typescript
     ctx.closePath();
   }
 
-  IOP.shapes = { paint, bounds, hit, handles, outline, fillOf, strokeOf };
+  IOP.shapes = { paint, bounds, hit, handles, outline, isBackdrop, fillOf, strokeOf };
 })();
 
 </script>
@@ -20182,14 +20403,14 @@ CodeMirror.defineMIME("application/typescript", { name: "javascript", typescript
       ctx.stroke();
     }
 
-    // Highlighting background() means framing the whole element.
+    // Highlighting a backdrop means framing the whole element.
     function frame(inset) {
       const p = view.px * inset, k = view.scale;
       ctx.rect(-view.ox / k + p, -view.oy / k + p, view.w / k - 2 * p, view.h / k - 2 * p);
     }
 
     function trace(cmd, gap) {
-      if (cmd.fn === 'background') frame(3);
+      if (shapes.isBackdrop(cmd)) frame(3);
       else shapes.outline(ctx, cmd, gap * view.px);
     }
 
@@ -20219,7 +20440,7 @@ CodeMirror.defineMIME("application/typescript", { name: "javascript", typescript
       for (const [style, grow] of [['#2b2d3c', 2.75], ['#fff', 1.9]]) {
         for (const i of lit) {
           const cmd = list[i];
-          if (cmd.fn === 'background') continue;
+          if (shapes.isBackdrop(cmd)) continue;
           const ink = shapes.strokeOf(cmd) != null ? cmd.lineWidth || 1 : 0;
           shapes.paint(ctx, {
             fn: cmd.fn, args: cmd.args, alpha: 1, stroke: style, lineWidth: ink + 2 * grow * view.px,
@@ -20370,7 +20591,7 @@ CodeMirror.defineMIME("application/typescript", { name: "javascript", typescript
       for (const share of [0.4, 1]) {
         for (let i = shown() - 1; i >= 0; i--) {
           const cmd = list[i];
-          if (cmd.fn === 'background') break; // hides whatever came before
+          if (shapes.isBackdrop(cmd)) break; // hides whatever came before
           const b = shapes.bounds(cmd);
           if (x < b[0] - reach || x > b[2] + reach || y < b[1] - reach || y > b[3] + reach) continue;
           const margin = Math.min(reach * share, Math.max(0, reach - halfThickness(cmd)));
@@ -21520,16 +21741,358 @@ for (let i = 0; i < count; i++) {
 }
 `;
 
+  const pendulum = `// Drag any number, even by a hair.
+// The dashed line shows where it went before.
+
+const gravity = 0.3;
+const start = 125;
+const arms = [130, 110];
+
+function init() {
+  let x = 400, y = 250;
+  const balls = [];
+  for (const arm of arms) {
+    x += sin(start) * arm;
+    y += cos(start) * arm;
+    balls.push({ x, y, vx: 0, vy: 0 });
+  }
+  return { balls };
+}
+
+function update(s) {
+  // Many small steps keep the arms stiff.
+  const steps = 20;
+  for (let i = 0; i < steps; i++) move(s.balls, 1 / steps);
+}
+
+function move(balls, time) {
+  const before = balls.map((b) => [b.x, b.y]);
+  for (const b of balls) {
+    b.vy += gravity * time;
+    b.x += b.vx * time;
+    b.y += b.vy * time;
+  }
+
+  // Pull every ball back to the length of its arm.
+  for (let i = 0; i < balls.length; i++) {
+    const b = balls[i];
+    const a = i ? balls[i - 1] : { x: 400, y: 250 };
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const length = sqrt(dx * dx + dy * dy);
+    const pull = (length - arms[i]) / length;
+    const share = i ? 0.5 : 0;   // the first arm hangs from the wall
+    a.x += dx * pull * share;
+    a.y += dy * pull * share;
+    b.x -= dx * pull * (1 - share);
+    b.y -= dy * pull * (1 - share);
+  }
+
+  balls.forEach((b, i) => {
+    b.vx = (b.x - before[i][0]) / time;
+    b.vy = (b.y - before[i][1]) / time;
+  });
+}
+
+function draw(s) {
+  background('#1f5563', '#f9b9a6');
+  let x = 400, y = 250;
+  s.balls.forEach((b) => {
+    stroke('#17404b', 7);
+    line(x, y, b.x, b.y);
+    x = b.x;
+    y = b.y;
+  });
+  stroke(null);
+  fill('#17404b');
+  circle(400, 250, 9);
+  s.balls.forEach((b, i) => {
+    fill(i % 2 ? '#fff0d4' : '#f2769a');
+    circle(b.x, b.y, 20);
+  });
+}
+
+function trail(s) {
+  const last = s.balls[s.balls.length - 1];
+  return [last.x, last.y];
+}
+`;
+
+  const ball = `// Drag bounce. Every jump changes at once.
+
+const gravity = 0.5;
+const bounce = 0.86;
+const push = 4.2;
+const size = 34;
+const floorY = 510;
+
+function init() {
+  return { x: 70, y: 90, vx: push, vy: 0, squash: 0 };
+}
+
+function update(s) {
+  s.vy += gravity;
+  s.x += s.vx;
+  s.y += s.vy;
+  s.squash *= 0.8;
+
+  if (s.y > floorY - size) {
+    s.squash = clamp(s.vy / 40, 0, 0.45);
+    s.y = floorY - size;
+    s.vy *= -bounce;
+  }
+  if (s.x < size || s.x > WIDTH - size) {
+    s.x = clamp(s.x, size, WIDTH - size);
+    s.vx *= -1;
+  }
+}
+
+function draw(s) {
+  background('#f2769a', '#fbc4ab');
+  fill('#17404b');
+  rect(-400, floorY, 1600, 600);
+
+  // The shadow shrinks as the ball rises.
+  const height = (floorY - size - s.y) / floorY;
+  alpha(0.5);
+  fill('#0c2932');
+  ellipse(s.x, floorY + 14, size * (1.1 - height * 0.7), 6);
+  alpha(1);
+
+  const wide = size * (1 + s.squash);
+  const tall = size * (1 - s.squash);
+  fill('#fff0d4');
+  ellipse(s.x, floorY - size > s.y ? s.y : floorY - tall, wide, tall);
+}
+
+function trail(s) {
+  return [s.x, s.y];
+}
+`;
+
+  const fountain = `// Every drop does three things: rise, fall, drift.
+
+const power = 13;
+const gravity = 0.24;
+const wind = 0.01;
+const spread = 11;
+const drops = 2;
+const size = 7;
+
+function init() {
+  return { water: [], count: 0 };
+}
+
+function update(s) {
+  for (let i = 0; i < drops; i++) {
+    const angle = random(-spread, spread);
+    const speed = power * random(0.85, 1);
+    s.water.push({ x: 400, y: 440, vx: sin(angle) * speed, vy: -cos(angle) * speed });
+  }
+  for (const d of s.water) {
+    d.vx += wind;
+    d.vy += gravity;
+    d.x += d.vx;
+    d.y += d.vy;
+  }
+  s.water = s.water.filter((d) => d.y < 500);
+  s.count = s.water.length;
+}
+
+function draw(s) {
+  background('#123a45', '#3f8188');
+
+  // Fast drops are pale, slow ones pink.
+  for (const d of s.water) {
+    const speed = sqrt(d.vx * d.vx + d.vy * d.vy) / power;
+    fill(hsl(345, 85, 64 + speed * 28));
+    circle(d.x, d.y, size * (0.5 + speed * 0.5));
+  }
+
+  fill('#0c2932');
+  ellipse(400, 505, 250, 34);
+  fill('#5d9c9b');
+  ellipse(400, 497, 236, 25);
+  fill('#0c2932');
+  rect(384, 432, 32, 74, 8);
+}
+`;
+
+  const hole = `// Mass bends light. Drag mass to 0 to switch that off.
+// The green code runs on the graphics card, per pixel.
+
+const mass = 1;
+const tilt = 9;
+const distance = 24;
+const inner = 3;
+const outer = 11;
+const spin = 1;
+const glow = 1.6;
+const detail = 130;
+
+function init() {
+  return { time: 0 };
+}
+
+function update(s) {
+  s.time += 1 / 60;
+}
+
+function draw(s) {
+  shader(light, {
+    time: s.time, mass, tilt, distance,
+    inner, outer, spin, glow, detail,
+  });
+}
+
+const light = \`
+float random(vec2 cell) {
+  return fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+// Smooth noise that joins up with itself after 'turns' cells.
+float noise(vec2 at, float turns) {
+  vec2 cell = floor(at), f = smoothstep(0.0, 1.0, at - cell);
+  float a = mod(cell.x, turns), b = mod(cell.x + 1.0, turns);
+  return mix(mix(random(vec2(a, cell.y)), random(vec2(b, cell.y)), f.x),
+             mix(random(vec2(a, cell.y + 1.0)), random(vec2(b, cell.y + 1.0)), f.x), f.y);
+}
+
+// Glowing gas goes round faster on the inside, which draws it out into streaks.
+float gas(float r, float angle, float age) {
+  float turn = angle / 6.28318 + spin * age * pow(r, -1.5);
+  return 0.5 * noise(vec2(turn * 7.0, r * 2.0), 7.0)
+       + 0.3 * noise(vec2(turn * 16.0, r * 6.0), 16.0)
+       + 0.2 * noise(vec2(turn * 34.0, r * 15.0), 34.0);
+}
+
+vec4 disc(vec3 at, vec3 ray) {
+  float r = length(at.xz);
+  if (r < inner || r > outer) return vec4(0.0);
+
+  // Two layers take turns, so that the streaks never wind up too far.
+  float angle = atan(at.z, at.x), t = time / 14.0;
+  float streaks = mix(gas(r, angle, fract(t) * 14.0), gas(r, angle, fract(t + 0.5) * 14.0),
+                      abs(2.0 * fract(t) - 1.0));
+  float edge = smoothstep(inner, inner * 1.15, r) * smoothstep(outer, mix(inner, outer, 0.4), r);
+  float heat = inner / r;
+
+  // Gas that comes towards you looks brighter.
+  vec3 flow = vec3(at.z, 0.0, -at.x) / r * sqrt(mass / (2.0 * r));
+  float towards = pow(1.0 / (1.0 + dot(flow, normalize(ray))), 3.0);
+
+  vec3 colour = mix(vec3(0.86, 0.2, 0.38), vec3(1.0, 0.8, 0.58), smoothstep(0.25, 0.95, heat));
+  float dense = edge * smoothstep(0.15, 0.75, streaks);
+  return vec4(colour * glow * (0.3 + 2.2 * heat * heat) * towards, dense * 0.9);
+}
+
+vec3 stars(vec3 ray) {
+  vec2 sky = vec2(atan(ray.z, ray.x), asin(clamp(ray.y, -1.0, 1.0))) * 38.0;
+  float chance = random(floor(sky)), spot = length(fract(sky) - 0.5);
+  vec3 night = mix(vec3(0.008, 0.035, 0.05), vec3(0.03, 0.1, 0.12), 0.5 + 0.5 * ray.y);
+  return night + vec3(0.9, 0.95, 1.0) * step(0.96, chance) * smoothstep(0.14, 0.0, spot);
+}
+
+vec3 pixel(vec2 p) {
+  vec2 at = (p - vec2(400.0, 300.0)) / 300.0;
+  float a = radians(tilt);
+  vec3 eye = vec3(0.0, sin(a), cos(a)) * distance;
+  vec3 ray = normalize(vec3(at.x, 0.0, 0.0) - at.y * vec3(0.0, cos(a), -sin(a)) - 2.3 * eye / distance);
+
+  // Follow the light backwards from your eye, one small step after another.
+  vec3 light = vec3(0.0), here = eye;
+  float seen = 1.0;
+  float swing = dot(cross(here, ray), cross(here, ray));
+  for (float i = 0.0; i < detail; i++) {
+    float r = length(here);
+    if (r < mass) { seen = 0.0; break; }        // it fell in
+    if (r > distance * 1.2) break;              // it got away
+    float far = 8.0 / detail * max(r, 0.5);
+    ray -= 1.5 * mass * swing * here / pow(max(r, 0.1), 5.0) * far;
+    vec3 next = here + ray * far;
+    if (here.y * next.y < 0.0) {                // it went through the disc
+      vec4 hit = disc(mix(here, next, here.y / (here.y - next.y)), ray);
+      light += seen * hit.a * hit.rgb;
+      seen *= 1.0 - hit.a;
+    }
+    here = next;
+  }
+  light += seen * stars(normalize(ray));
+  return pow(1.0 - exp(-light), vec3(0.8));
+}
+\`;
+`;
+
+  // mode: the button it is under. The first of each mode opens first.
+  // recording: what a program with an update() has already done when it opens, on a loop. Without one it just runs.
+  //   keys that were held down: [key, first frame, last frame]
   IOP.demos = {
-    game: {
-      code: game,
-      // Keys held down during the recording that loops when the page opens: [key, first frame, last frame]
-      recording: { frames: 200, keys: [['right', 12, 168], ['jump', 78, 81]] },
-    },
-    tree: { code: tree },
-    face: { code: face },
-    seeds: { code: seeds },
+    game: { mode: 'game', name: 'Game', code: game, recording: { frames: 200, keys: [['right', 12, 168], ['jump', 78, 81]] } },
+    pendulum: { mode: 'motion', name: 'Pendulum', code: pendulum, recording: { frames: 420, keys: [] } },
+    ball: { mode: 'motion', name: 'Bouncing ball', code: ball, recording: { frames: 420, keys: [] } },
+    fountain: { mode: 'motion', name: 'Fountain', code: fountain, recording: { frames: 300, keys: [] } },
+    hole: { mode: 'motion', name: 'Black hole', code: hole },
+    tree: { mode: 'drawing', name: 'Blossom tree', code: tree },
+    face: { mode: 'drawing', name: 'Face', code: face },
+    seeds: { mode: 'drawing', name: 'Sunflower', code: seeds },
   };
+})();
+
+</script>
+<script>
+/*
+ * share.js - a link that holds a program: <this page>#code=<example>.<the code, compressed>.
+ * There is no server; whoever has the link has the code.
+ *
+ * Opening such a link runs somebody else's code. The names the engine refuses are there to help, not to protect,
+ * so the page opens a shared program in a sandboxed frame. In there it has an origin of its own, and can't
+ * touch cookies, storage or pages that belong to this address.
+ */
+(function () {
+  'use strict';
+
+  const IOP = (globalThis.IOP = globalThis.IOP || {});
+  const PUBLIC = 'https://davidaparicio.github.io/eyegap/';
+  const HASH = /^#code=(\w+)\.([\w-]+)$/;
+
+  const isShared = () => location.hash.startsWith('#code=');
+  const isSealed = () => self.origin === 'null' || location.protocol === 'file:';
+
+  const through = (data, stream) => new Response(new Blob([data]).stream().pipeThrough(stream));
+
+  async function link(name, code) {
+    const bytes = new Uint8Array(await through(code, new CompressionStream('deflate-raw')).arrayBuffer());
+    let text = '';
+    for (const byte of bytes) text += String.fromCharCode(byte);
+    const packed = btoa(text).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    // A file on this computer, or a page inside another, has no address that would work for somebody else.
+    const here = /^https?:$/.test(location.protocol) && (self === top || isShared());
+    return `${here ? location.href.split('#')[0] : PUBLIC}#code=${name}.${packed}`;
+  }
+
+  /** The program in the address: {name, code}. Fails if part of the link is missing. */
+  async function read() {
+    const [, name, packed] = HASH.exec(location.hash) || [];
+    if (!packed || !Object.hasOwn(IOP.demos, name)) throw new Error('This link is not complete');
+    const bytes = Uint8Array.from(atob(packed.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+    return { name, code: await through(bytes, new DecompressionStream('deflate-raw')).text() };
+  }
+
+  /** Puts this same page, address and all, in a sandboxed frame. */
+  function seal() {
+    const frame = document.createElement('iframe');
+    frame.title = 'Eyegap, with shared code';
+    frame.setAttribute('sandbox', 'allow-scripts');
+    frame.allow = 'clipboard-write';
+    frame.style.cssText = 'position: fixed; inset: 0; width: 100%; height: 100%; border: 0';
+    frame.src = location.href;
+    frame.onload = () => frame.focus();       // so that the arrow keys work straight away
+    document.body.replaceChildren(frame);
+  }
+
+  // A link pasted over the address of an open page changes only the hash, which doesn't load anything by itself.
+  addEventListener('hashchange', () => { if (isShared()) location.reload(); });
+
+  IOP.share = { link, read, seal, isShared, isSealed };
 })();
 
 </script>
@@ -21545,13 +22108,15 @@ for (let i = 0; i < count; i++) {
   const $ = (id) => document.getElementById(id);
   const { compile, History, createDrag, measure } = IOP.engine;
 
+  if (IOP.share.isShared() && !IOP.share.isSealed()) return IOP.share.seal();
+
   const STEP = 1000 / 60;      // one simulated frame, in ms
   const THUMB = 14;            // playhead width, same as #scrub's thumb in style.css
   const ICONS = { pause: 'M8 5v14M16 5v14', play: 'M8 5l11 7-11 7z' };
   const KEYS = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'jump', ' ': 'jump' };
 
   // --- What is on screen ----------------------------------------------------
-  let doc = 'game';            // which demo is open: game, tree, face, seeds
+  let doc = 'game';            // which example is open: a key of IOP.demos
   let program = null;          // last program that compiled
   let broken = null;           // error in the code as a whole: time stops and the last good picture stays up
   let fault = null;            // error in this one moment: other moments can still be visited
@@ -21560,9 +22125,9 @@ for (let i = 0; i < count; i++) {
   let dirty = true, stale = true, edited = false;
 
   // --- Time -----------------------------------------------------------------
-  // Game: `at` indexes history.states. Drawing: `at` is how many shapes have been drawn so far.
-  // clock: 'live' runs the game (or replays the drawing), 'loop' repeats the recording, 'paused' holds still.
-  const history = new History(600);
+  // Game and Motion: `at` indexes history.states. Drawing: `at` is how many shapes have been drawn so far.
+  // clock: 'live' runs the program (or replays the drawing), 'loop' repeats the recording, 'paused' holds still.
+  let history = new History(600);
   let clock = 'loop', at = 0, carry = 0, then = 0;
   let path = [];               // trail point for every state in history
   let ghost = null;            // the path as it was before the current edit
@@ -21573,8 +22138,8 @@ for (let i = 0; i < count; i++) {
   let litSites = null, litShapes = null;   // code -> picture highlighting
   let grab = null;             // picture -> code drag in progress
 
-  const isGame = () => doc === 'game';
-  const lastStep = () => (isGame() ? history.length - 1 : list.length);
+  const isTimed = () => IOP.demos[doc].mode !== 'drawing';   // it has an update(), so it has a past
+  const lastStep = () => (isTimed() ? history.length - 1 : list.length);
   const frameOf = (k) => history.startFrame + k;
 
   // --- Code -> program ------------------------------------------------------
@@ -21582,7 +22147,7 @@ for (let i = 0; i < count; i++) {
     const began = performance.now();
     try {
       const next = compile(editor.getValue(), { width: 800, height: 600 });
-      if (isGame()) adoptGame(next);
+      if (isTimed()) adoptTimed(next);
       else adoptDrawing(next);
       program = next;
     } catch (e) {
@@ -21600,7 +22165,7 @@ for (let i = 0; i < count; i++) {
   function redraw() {
     const before = fault;
     try {
-      if (isGame()) list = program.render(history.states[at], frameOf(at));
+      if (isTimed()) list = checked(program.render(history.states[at], frameOf(at)));
       fault = null;
       paint();
     } catch (e) {
@@ -21610,8 +22175,11 @@ for (let i = 0; i < count; i++) {
     if (before !== fault) report();
   }
 
-  function adoptGame(next) {
-    if (next.kind !== 'game') throw problem('The game needs an update(s, input) function');
+  // The graphics card has a say too: refuse a picture it can't draw while the last good one is still up.
+  function checked(next) { IOP.shader.check(next); return next; }
+
+  function adoptTimed(next) {
+    if (next.kind !== 'game') throw problem(`${IOP.demos[doc].name} needs an update(s, input) function`);
     const fresh = !history.length;
     if (fresh) {
       try { record(next); } catch (e) { history.states.length = 0; throw e; }
@@ -21627,7 +22195,7 @@ for (let i = 0; i < count; i++) {
 
   function record(next) {
     history.reset(next);
-    const { frames, keys } = IOP.demos.game.recording;
+    const { frames, keys } = IOP.demos[doc].recording || { frames: 0, keys: [] };
     for (let f = 0; f < frames; f++) {
       const input = { left: false, right: false, jump: false };
       for (const [key, from, to] of keys) if (f >= from && f <= to) input[key] = true;
@@ -21636,9 +22204,9 @@ for (let i = 0; i < count; i++) {
   }
 
   function adoptDrawing(next) {
-    if (next.kind !== 'art') throw problem('This code has an update function. Open Game to run it');
+    if (next.kind !== 'art') throw problem('This code has an update function. Open Motion to run it');
     const wasWhole = !list.length || at >= list.length;
-    list = next.render();
+    list = checked(next.render());
     at = wasWhole ? list.length : Math.min(at, list.length);
   }
 
@@ -21663,7 +22231,7 @@ for (let i = 0; i < count; i++) {
     ghostTimer = setTimeout(() => { ghost = null; stale = true; }, ms);
   }
   function gesture(active) {
-    if (!isGame() || active === ghostHeld) return;     // the editor reports every step of a drag
+    if (!isTimed() || active === ghostHeld) return;     // the editor reports every step of a drag
     clearTimeout(ghostTimer);
     if (active) { ghost = clock === 'live' ? null : path.slice(); ghostHeld = true; }
     else { ghostHeld = false; if (ghost) holdGhost(900); }
@@ -21694,7 +22262,7 @@ for (let i = 0; i < count; i++) {
   }
 
   function advance(steps) {
-    if (!isGame()) {
+    if (!isTimed()) {
       at = Math.min(lastStep(), at + steps * Math.max(1, Math.round(list.length / 240)));
       if (at >= lastStep()) setClock('paused');
     } else if (clock === 'loop') {
@@ -21719,7 +22287,7 @@ for (let i = 0; i < count; i++) {
   // --- Painting -------------------------------------------------------------
   function paint() {
     const opts = { grabbable: true, sites: litSites, marks: litShapes };
-    if (isGame()) {
+    if (isTimed()) {
       if (clock !== 'live') opts.trail = { points: path, at, before: ghost };
     } else if (at < list.length) {
       opts.limit = at;
@@ -21747,7 +22315,7 @@ for (let i = 0; i < count; i++) {
     ink.clearRect(0, 0, stripW, stripH);
     ink.fillStyle = '#0c2932';
     ink.fillRect(THUMB / 2, 9, span, stripH - 9);
-    if (isGame()) stripOfKeys(x); else stripOfShapes(x, span);
+    if (isTimed()) stripOfKeys(x); else stripOfShapes(x, span);
     // What hasn't happened yet, seen from the playhead, is quieter.
     ink.fillStyle = 'rgba(18, 53, 64, .55)';
     ink.fillRect(x(at), 9, THUMB / 2 + span - x(at), stripH - 9);
@@ -21793,7 +22361,7 @@ for (let i = 0; i < count; i++) {
     range.max = Math.max(1, lastStep());
     range.value = at;
     let moment, ago = '', pairs;
-    if (isGame()) {
+    if (isTimed()) {
       moment = clock === 'live' ? `Live, frame ${frameOf(at)}` : `Frame ${frameOf(at)}`;
       if (clock !== 'live') ago = `, ${((lastStep() - at) / 60).toFixed(1)} s back`;
       pairs = Object.entries(history.states[at]).filter(([, v]) => typeof v !== 'object').map(([k, v]) => [k, tidy(v)]);
@@ -21823,11 +22391,15 @@ for (let i = 0; i < count; i++) {
   function setClock(next) {
     if (next === 'live') {
       if (broken || !program) return;       // nothing can run, so don't give up the recording for it
-      if (!isGame()) editor.setHighlight(null);
+      if (!isTimed()) editor.setHighlight(null);
       ghost = null;
-      if (isGame()) { history.truncate(at); path.length = history.length; }   // the future starts from here
+      if (isTimed()) { history.truncate(at); path.length = history.length; }   // the future starts from here
       else if (at >= lastStep()) at = 0;
     }
+    showClock(next);
+  }
+
+  function showClock(next) {
     clock = next; carry = 0; stale = true;
     tapped.clear();
     const running = clock !== 'paused';
@@ -21842,7 +22414,7 @@ for (let i = 0; i < count; i++) {
     at = Math.max(0, Math.min(lastStep(), k));
     stale = true;
     // In a drawing, time runs through the code: show the line that has just drawn.
-    if (!isGame()) editor.setHighlight(at && at < list.length ? [list[at - 1].line] : null, { scroll: true });
+    if (!isTimed()) editor.setHighlight(at && at < list.length ? [list[at - 1].line] : null, { scroll: true });
   }
 
   range.addEventListener('input', () => seek(+range.value));
@@ -21879,7 +22451,7 @@ for (let i = 0; i < count; i++) {
       if (key === 'left') seek(at - (e.shiftKey ? 10 : 1));
       else if (key === 'right') seek(at + (e.shiftKey ? 10 : 1));
       else if (e.key === ' ' && !e.repeat) setClock('live');
-    } else if (isGame() && !e.repeat) press(key);
+    } else if (isTimed() && !e.repeat) press(key);
   });
   addEventListener('keyup', (e) => { if (KEYS[e.key]) held[KEYS[e.key]] = false; });
   // The same goes for the other buttons: after a click, space means jump again, not click again.
@@ -21899,7 +22471,7 @@ for (let i = 0; i < count; i++) {
     litSites = litShapes = null;
     stale = true;
     if (line === null || broken || !program) return;
-    const sites = program.sites.filter((s) => s.fn !== 'background' && line >= s.line && line <= s.endLine);
+    const sites = program.sites.filter((s) => s.fn !== 'background' && s.fn !== 'shader' && line >= s.line && line <= s.endLine);
     if (sites.length) { litSites = new Set(sites.map((s) => s.id)); return; }
     const numbers = program.literals.filter((l) => l.line === line);
     if (!numbers.length || numbers.length > 8) return;
@@ -21908,7 +22480,7 @@ for (let i = 0; i < count; i++) {
       for (const { i, value } of numbers) {
         const nudged = renderNow({ [i]: value + Math.max(0.01, Math.abs(value) * 0.01) });
         if (nudged.length !== base.length) continue;
-        base.forEach((c, k) => { if (c.fn !== 'background' && String(c.args) !== String(nudged[k].args)) touched.add(k); });
+        base.forEach((c, k) => { if (c.fn !== 'background' && c.fn !== 'shader' && String(c.args) !== String(nudged[k].args)) touched.add(k); });
       }
       // Lighting up everything says nothing.
       if (touched.size && touched.size <= 60) litShapes = touched;
@@ -21916,7 +22488,7 @@ for (let i = 0; i < count; i++) {
   }
 
   function renderNow(overrides) {
-    return isGame() ? program.render(history.states[at], frameOf(at), overrides) : program.render(null, 0, overrides);
+    return isTimed() ? program.render(history.states[at], frameOf(at), overrides) : program.render(null, 0, overrides);
   }
 
   // Something the game moves (the hero, the turtle) has no fixed position in the code. The nearest
@@ -21943,11 +22515,11 @@ for (let i = 0; i < count; i++) {
 
   function onGrab(hit) {
     if (broken || !program) return false;
-    const source = program, state = isGame() ? history.states[at] : null, frame = isGame() ? frameOf(at) : 0;
+    const source = program, state = isTimed() ? history.states[at] : null, frame = isTimed() ? frameOf(at) : 0;
     let drag = null;
     try { if (!movesByItself(hit, state, frame)) drag = createDrag(source, (o) => source.render(state, frame, o), hit.index, hit.handle); } catch { /* same as no handle */ }
     if (!drag) {
-      note(isGame() ? 'The game moves this as it runs, so there is no single number to change.'
+      note(isTimed() ? 'This moves as the code runs, so there is no single number to change.'
         : 'No single number in the code controls this.');
       return false;
     }
@@ -21972,23 +22544,27 @@ for (let i = 0; i < count; i++) {
   }
 
   // --- Which program is open ------------------------------------------------
+  const MODES = ['game', 'motion', 'drawing'];
+  const examples = (mode) => Object.keys(IOP.demos).filter((name) => IOP.demos[name].mode === mode);
+  const chosen = {};           // mode -> the example last seen there
+
   function open(name, afresh) {
-    if (program) sessions[doc] = { program, list, at, clock };
-    if (afresh) {
-      delete sessions[name];
-      if (name === 'game') history.states.length = 0;
-    }
+    if (program) sessions[doc] = { program, list, at, clock, history, path };
+    if (afresh) delete sessions[name];
     doc = name;
-    document.body.classList.toggle('game', isGame());
-    $('mode-game').setAttribute('aria-pressed', isGame());
-    $('mode-drawing').setAttribute('aria-pressed', !isGame());
-    $('sketch-field').hidden = isGame();
-    $('loop').hidden = !isGame();
+    const { mode, code, recording } = IOP.demos[name], names = examples(mode);
+    chosen[mode] = name;
+    document.body.classList.toggle('game', mode === 'game');
+    for (const each of MODES) $(`mode-${each}`).setAttribute('aria-pressed', each === mode);
+    $('sketch').replaceChildren(...names.map((each) => new Option(IOP.demos[each].name, each, false, each === name)));
+    $('sketch-field').hidden = names.length < 2;
+    $('loop').hidden = !isTimed();
     litSites = litShapes = ghost = null; ghostHeld = false;
-    editor.open(name, IOP.demos[name].code);
-    const left = sessions[name] || { program: null, list: [], at: isGame() && still ? 90 : 0, clock: still ? 'paused' : 'loop' };
-    ({ program, list, at } = left);
-    setClock(isGame() && left.clock !== 'paused' ? 'loop' : 'paused');
+    editor.open(name, code);
+    const left = sessions[name] || { program: null, list: [], at: isTimed() && still ? 90 : 0, clock: still ? 'paused' : 'loop', history: new History(600), path: [] };
+    ({ program, list, at, history, path } = left);
+    // A drawing is shown whole. The rest carries on, but a game doesn't run on without its player.
+    showClock(!isTimed() || left.clock === 'paused' ? 'paused' : recording ? 'loop' : 'live');
     if (program) paint();        // if the code was left broken, this is the last good picture
     dirty = true;
   }
@@ -21996,15 +22572,18 @@ for (let i = 0; i < count; i++) {
 
   const touch = matchMedia('(pointer: coarse)').matches;
   function hint() {
-    $('hint').textContent = !isGame() ? 'Drag a number, or drag a shape in the picture.'
+    const { mode } = IOP.demos[doc];
+    $('hint').textContent = mode === 'drawing' ? 'Drag a number, or drag a shape in the picture.'
+      : clock === 'paused' && !touch ? 'Arrow keys step through time. P plays on.'
+      : mode === 'motion' ? (clock === 'loop' ? 'Drag a number: the whole run happens again.' : 'Drag a number while it runs.')
       : clock === 'live' ? (touch ? 'Drag a number while you play.' : 'Arrow keys to run and jump. P pauses.')
       : touch ? 'Drag a number, or tap an arrow to play.'
-      : clock === 'paused' ? 'Arrow keys step through time. P plays on.'
       : 'Drag a number. Press an arrow to play.';
   }
 
-  $('mode-game').onclick = () => { if (!isGame()) open('game'); };
-  $('mode-drawing').onclick = () => { if (isGame()) open($('sketch').value); };
+  for (const mode of MODES) {
+    $(`mode-${mode}`).onclick = () => { if (IOP.demos[doc].mode !== mode) open(chosen[mode] || examples(mode)[0]); };
+  }
   $('sketch').onchange = () => open($('sketch').value);
   $('undo').onclick = () => editor.undo();
   $('reset').onclick = $('restore').onclick = () => {
@@ -22012,6 +22591,24 @@ for (let i = 0; i < count; i++) {
     editor.reset(doc, IOP.demos[doc].code);
     open(doc, true);
   };
+
+  // --- Sharing --------------------------------------------------------------
+  $('share').onclick = async () => {
+    const link = IOP.share.link(doc, editor.getValue());
+    try {
+      // Handed over as a promise, because Safari only allows copying during the click itself.
+      await navigator.clipboard.write([new ClipboardItem({ 'text/plain': link.then((text) => new Blob([text], { type: 'text/plain' })) })]);
+      note('Link copied. It opens this code, just as it is now.');
+    } catch {                                     // not allowed here: put it where it can be copied by hand
+      $('link').value = await link;
+      $('link').hidden = false;
+      $('link').select();
+      const copied = document.execCommand('copy');
+      note(copied ? 'Link copied. It opens this code, just as it is now.' : 'Copy the link below the code. It opens this code, just as it is now.');
+      if (copied) $('link').hidden = true;
+    }
+  };
+  $('link').onblur = () => { $('link').hidden = true; };
 
   const stage = IOP.createStage($('canvas'), {
     width: 800, height: 600, onGrab, onDrag, onDrop,
@@ -22023,11 +22620,23 @@ for (let i = 0; i < count; i++) {
     onScrub: gesture,
   });
 
-  open('game');
-  document.fonts?.ready.then(() => editor.refresh());
-  requestAnimationFrame((now) => { then = now; requestAnimationFrame(tick); });
+  function start() {
+    document.fonts?.ready.then(() => editor.refresh());
+    requestAnimationFrame((now) => { then = now; requestAnimationFrame(tick); });
+  }
+  if (!IOP.share.isShared()) { open('game'); start(); }
+  else {
+    IOP.share.read().then(({ name, code }) => {
+      editor.open(name, code);     // first, so that open() finds it there
+      open(name);
+      note('Someone shared this version. Reset code shows the original.');
+    }, () => {
+      open('game');
+      note('Part of this link is missing, so here is the original.');
+    }).then(start);
+  }
 
-  IOP.app = { get at() { return at; }, get clock() { return clock; }, get list() { return list; }, get path() { return path; }, get error() { return broken || fault; }, history, editor, stage, seek, setClock };
+  IOP.app = { get at() { return at; }, get clock() { return clock; }, get list() { return list; }, get path() { return path; }, get error() { return broken || fault; }, get history() { return history; }, editor, stage, seek, setClock };
 })();
 
 </script>

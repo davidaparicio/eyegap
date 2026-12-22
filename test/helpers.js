@@ -35,11 +35,11 @@ async function each(browser, tests) {
 }
 
 // Opens the app and returns the page with a few shortcuts on it.
-async function open(browser, options = {}) {
+async function open(browser, options = {}, address = url) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 860 }, ...options });
   const page = await context.newPage();
   page.on('pageerror', (e) => ok(`page error: ${e.message}`, false));
-  await page.goto(url);
+  await page.goto(address);
   await page.waitForFunction(() => globalThis.IOP?.app?.history.length > 1);
 
   const app = {

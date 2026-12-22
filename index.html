@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Eyegap</title>
-<meta name="claude:search" content="Eyegap is a live-coding playground in the spirit of Bret Victor's Inventing on Principle talk. Code sits on the left, its picture on the right, with no run button. Drag any number in the code to change it, drag shapes in the picture to rewrite the code, and scrub a small platform game back and forward through time. White or deep teal editor beside a dusk-coloured scene.">
+<meta name="claude:search" content="Eyegap is a live-coding playground in the spirit of Bret Victor's Inventing on Principle talk. Code sits on the left, its picture on the right, with no run button. Drag any number in the code to change it, drag shapes in the picture to rewrite the code, and scrub a platform game, a pendulum, a fountain or a black hole back and forward through time. Share your version as a link. White or deep teal editor beside a dusk-coloured scene.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:ital,wght@0,400;0,600;0,700;1,400&display=swap">
@@ -18,22 +18,21 @@
       <h1>Eyegap</h1>
       <div id="modes" role="group" aria-label="Example">
         <button type="button" id="mode-game" data-mode="game" aria-pressed="true">Game</button>
+        <button type="button" id="mode-motion" data-mode="motion" aria-pressed="false">Motion</button>
         <button type="button" id="mode-drawing" data-mode="drawing" aria-pressed="false">Drawing</button>
       </div>
       <label id="sketch-field" hidden>
-        <span class="sr">Drawing to show</span>
-        <select id="sketch">
-          <option value="tree">Blossom tree</option>
-          <option value="face">Face</option>
-          <option value="seeds">Sunflower</option>
-        </select>
+        <span class="sr">Example to show</span>
+        <select id="sketch"></select>
       </label>
     </header>
     <div id="editor"></div>
     <footer>
       <p id="hint"></p>
+      <input id="link" type="text" readonly hidden aria-label="Link to this code">
       <button type="button" id="undo">Undo</button>
       <button type="button" id="reset">Reset code</button>
+      <button type="button" id="share">Share</button>
     </footer>
   </section>
 
@@ -71,10 +70,12 @@
 <script src="vendor/cm-javascript.js"></script>
 <script src="vendor/cm-matchbrackets.js"></script>
 <script src="js/engine.js"></script>
+<script src="js/shader.js"></script>
 <script src="js/shapes.js"></script>
 <script src="js/stage.js"></script>
 <script src="js/editor.js"></script>
 <script src="js/demos.js"></script>
+<script src="js/share.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

@@ -31,6 +31,8 @@ function suite(name, file, env = {}) {
     suite('app, single file', 'app.test.js', { EYEGAP_URL: single }),
     suite('errors', 'errors.test.js'),
     suite('phone', 'phone.test.js'),
+    suite('examples', 'examples.test.js'),
+    suite('share', 'share.test.js'),
   ]);
   process.exit(engine && speed && rest.every(Boolean) ? 0 : 1);
 })();

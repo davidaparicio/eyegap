@@ -248,14 +248,298 @@ for (let i = 0; i < count; i++) {
 }
 `;
 
+  const pendulum = `// Drag any number, even by a hair.
+// The dashed line shows where it went before.
+
+const gravity = 0.3;
+const start = 125;
+const arms = [130, 110];
+
+function init() {
+  let x = 400, y = 250;
+  const balls = [];
+  for (const arm of arms) {
+    x += sin(start) * arm;
+    y += cos(start) * arm;
+    balls.push({ x, y, vx: 0, vy: 0 });
+  }
+  return { balls };
+}
+
+function update(s) {
+  // Many small steps keep the arms stiff.
+  const steps = 20;
+  for (let i = 0; i < steps; i++) move(s.balls, 1 / steps);
+}
+
+function move(balls, time) {
+  const before = balls.map((b) => [b.x, b.y]);
+  for (const b of balls) {
+    b.vy += gravity * time;
+    b.x += b.vx * time;
+    b.y += b.vy * time;
+  }
+
+  // Pull every ball back to the length of its arm.
+  for (let i = 0; i < balls.length; i++) {
+    const b = balls[i];
+    const a = i ? balls[i - 1] : { x: 400, y: 250 };
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const length = sqrt(dx * dx + dy * dy);
+    const pull = (length - arms[i]) / length;
+    const share = i ? 0.5 : 0;   // the first arm hangs from the wall
+    a.x += dx * pull * share;
+    a.y += dy * pull * share;
+    b.x -= dx * pull * (1 - share);
+    b.y -= dy * pull * (1 - share);
+  }
+
+  balls.forEach((b, i) => {
+    b.vx = (b.x - before[i][0]) / time;
+    b.vy = (b.y - before[i][1]) / time;
+  });
+}
+
+function draw(s) {
+  background('#1f5563', '#f9b9a6');
+  let x = 400, y = 250;
+  s.balls.forEach((b) => {
+    stroke('#17404b', 7);
+    line(x, y, b.x, b.y);
+    x = b.x;
+    y = b.y;
+  });
+  stroke(null);
+  fill('#17404b');
+  circle(400, 250, 9);
+  s.balls.forEach((b, i) => {
+    fill(i % 2 ? '#fff0d4' : '#f2769a');
+    circle(b.x, b.y, 20);
+  });
+}
+
+function trail(s) {
+  const last = s.balls[s.balls.length - 1];
+  return [last.x, last.y];
+}
+`;
+
+  const ball = `// Drag bounce. Every jump changes at once.
+
+const gravity = 0.5;
+const bounce = 0.86;
+const push = 4.2;
+const size = 34;
+const floorY = 510;
+
+function init() {
+  return { x: 70, y: 90, vx: push, vy: 0, squash: 0 };
+}
+
+function update(s) {
+  s.vy += gravity;
+  s.x += s.vx;
+  s.y += s.vy;
+  s.squash *= 0.8;
+
+  if (s.y > floorY - size) {
+    s.squash = clamp(s.vy / 40, 0, 0.45);
+    s.y = floorY - size;
+    s.vy *= -bounce;
+  }
+  if (s.x < size || s.x > WIDTH - size) {
+    s.x = clamp(s.x, size, WIDTH - size);
+    s.vx *= -1;
+  }
+}
+
+function draw(s) {
+  background('#f2769a', '#fbc4ab');
+  fill('#17404b');
+  rect(-400, floorY, 1600, 600);
+
+  // The shadow shrinks as the ball rises.
+  const height = (floorY - size - s.y) / floorY;
+  alpha(0.5);
+  fill('#0c2932');
+  ellipse(s.x, floorY + 14, size * (1.1 - height * 0.7), 6);
+  alpha(1);
+
+  const wide = size * (1 + s.squash);
+  const tall = size * (1 - s.squash);
+  fill('#fff0d4');
+  ellipse(s.x, floorY - size > s.y ? s.y : floorY - tall, wide, tall);
+}
+
+function trail(s) {
+  return [s.x, s.y];
+}
+`;
+
+  const fountain = `// Every drop does three things: rise, fall, drift.
+
+const power = 13;
+const gravity = 0.24;
+const wind = 0.01;
+const spread = 11;
+const drops = 2;
+const size = 7;
+
+function init() {
+  return { water: [], count: 0 };
+}
+
+function update(s) {
+  for (let i = 0; i < drops; i++) {
+    const angle = random(-spread, spread);
+    const speed = power * random(0.85, 1);
+    s.water.push({ x: 400, y: 440, vx: sin(angle) * speed, vy: -cos(angle) * speed });
+  }
+  for (const d of s.water) {
+    d.vx += wind;
+    d.vy += gravity;
+    d.x += d.vx;
+    d.y += d.vy;
+  }
+  s.water = s.water.filter((d) => d.y < 500);
+  s.count = s.water.length;
+}
+
+function draw(s) {
+  background('#123a45', '#3f8188');
+
+  // Fast drops are pale, slow ones pink.
+  for (const d of s.water) {
+    const speed = sqrt(d.vx * d.vx + d.vy * d.vy) / power;
+    fill(hsl(345, 85, 64 + speed * 28));
+    circle(d.x, d.y, size * (0.5 + speed * 0.5));
+  }
+
+  fill('#0c2932');
+  ellipse(400, 505, 250, 34);
+  fill('#5d9c9b');
+  ellipse(400, 497, 236, 25);
+  fill('#0c2932');
+  rect(384, 432, 32, 74, 8);
+}
+`;
+
+  const hole = `// Mass bends light. Drag mass to 0 to switch that off.
+// The green code runs on the graphics card, per pixel.
+
+const mass = 1;
+const tilt = 9;
+const distance = 24;
+const inner = 3;
+const outer = 11;
+const spin = 1;
+const glow = 1.6;
+const detail = 130;
+
+function init() {
+  return { time: 0 };
+}
+
+function update(s) {
+  s.time += 1 / 60;
+}
+
+function draw(s) {
+  shader(light, {
+    time: s.time, mass, tilt, distance,
+    inner, outer, spin, glow, detail,
+  });
+}
+
+const light = \`
+float random(vec2 cell) {
+  return fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+// Smooth noise that joins up with itself after 'turns' cells.
+float noise(vec2 at, float turns) {
+  vec2 cell = floor(at), f = smoothstep(0.0, 1.0, at - cell);
+  float a = mod(cell.x, turns), b = mod(cell.x + 1.0, turns);
+  return mix(mix(random(vec2(a, cell.y)), random(vec2(b, cell.y)), f.x),
+             mix(random(vec2(a, cell.y + 1.0)), random(vec2(b, cell.y + 1.0)), f.x), f.y);
+}
+
+// Glowing gas goes round faster on the inside, which draws it out into streaks.
+float gas(float r, float angle, float age) {
+  float turn = angle / 6.28318 + spin * age * pow(r, -1.5);
+  return 0.5 * noise(vec2(turn * 7.0, r * 2.0), 7.0)
+       + 0.3 * noise(vec2(turn * 16.0, r * 6.0), 16.0)
+       + 0.2 * noise(vec2(turn * 34.0, r * 15.0), 34.0);
+}
+
+vec4 disc(vec3 at, vec3 ray) {
+  float r = length(at.xz);
+  if (r < inner || r > outer) return vec4(0.0);
+
+  // Two layers take turns, so that the streaks never wind up too far.
+  float angle = atan(at.z, at.x), t = time / 14.0;
+  float streaks = mix(gas(r, angle, fract(t) * 14.0), gas(r, angle, fract(t + 0.5) * 14.0),
+                      abs(2.0 * fract(t) - 1.0));
+  float edge = smoothstep(inner, inner * 1.15, r) * smoothstep(outer, mix(inner, outer, 0.4), r);
+  float heat = inner / r;
+
+  // Gas that comes towards you looks brighter.
+  vec3 flow = vec3(at.z, 0.0, -at.x) / r * sqrt(mass / (2.0 * r));
+  float towards = pow(1.0 / (1.0 + dot(flow, normalize(ray))), 3.0);
+
+  vec3 colour = mix(vec3(0.86, 0.2, 0.38), vec3(1.0, 0.8, 0.58), smoothstep(0.25, 0.95, heat));
+  float dense = edge * smoothstep(0.15, 0.75, streaks);
+  return vec4(colour * glow * (0.3 + 2.2 * heat * heat) * towards, dense * 0.9);
+}
+
+vec3 stars(vec3 ray) {
+  vec2 sky = vec2(atan(ray.z, ray.x), asin(clamp(ray.y, -1.0, 1.0))) * 38.0;
+  float chance = random(floor(sky)), spot = length(fract(sky) - 0.5);
+  vec3 night = mix(vec3(0.008, 0.035, 0.05), vec3(0.03, 0.1, 0.12), 0.5 + 0.5 * ray.y);
+  return night + vec3(0.9, 0.95, 1.0) * step(0.96, chance) * smoothstep(0.14, 0.0, spot);
+}
+
+vec3 pixel(vec2 p) {
+  vec2 at = (p - vec2(400.0, 300.0)) / 300.0;
+  float a = radians(tilt);
+  vec3 eye = vec3(0.0, sin(a), cos(a)) * distance;
+  vec3 ray = normalize(vec3(at.x, 0.0, 0.0) - at.y * vec3(0.0, cos(a), -sin(a)) - 2.3 * eye / distance);
+
+  // Follow the light backwards from your eye, one small step after another.
+  vec3 light = vec3(0.0), here = eye;
+  float seen = 1.0;
+  float swing = dot(cross(here, ray), cross(here, ray));
+  for (float i = 0.0; i < detail; i++) {
+    float r = length(here);
+    if (r < mass) { seen = 0.0; break; }        // it fell in
+    if (r > distance * 1.2) break;              // it got away
+    float far = 8.0 / detail * max(r, 0.5);
+    ray -= 1.5 * mass * swing * here / pow(max(r, 0.1), 5.0) * far;
+    vec3 next = here + ray * far;
+    if (here.y * next.y < 0.0) {                // it went through the disc
+      vec4 hit = disc(mix(here, next, here.y / (here.y - next.y)), ray);
+      light += seen * hit.a * hit.rgb;
+      seen *= 1.0 - hit.a;
+    }
+    here = next;
+  }
+  light += seen * stars(normalize(ray));
+  return pow(1.0 - exp(-light), vec3(0.8));
+}
+\`;
+`;
+
+  // mode: the button it is under. The first of each mode opens first.
+  // recording: what a program with an update() has already done when it opens, on a loop. Without one it just runs.
+  //   keys that were held down: [key, first frame, last frame]
   IOP.demos = {
-    game: {
-      code: game,
-      // Keys held down during the recording that loops when the page opens: [key, first frame, last frame]
-      recording: { frames: 200, keys: [['right', 12, 168], ['jump', 78, 81]] },
-    },
-    tree: { code: tree },
-    face: { code: face },
-    seeds: { code: seeds },
+    game: { mode: 'game', name: 'Game', code: game, recording: { frames: 200, keys: [['right', 12, 168], ['jump', 78, 81]] } },
+    pendulum: { mode: 'motion', name: 'Pendulum', code: pendulum, recording: { frames: 420, keys: [] } },
+    ball: { mode: 'motion', name: 'Bouncing ball', code: ball, recording: { frames: 420, keys: [] } },
+    fountain: { mode: 'motion', name: 'Fountain', code: fountain, recording: { frames: 300, keys: [] } },
+    hole: { mode: 'motion', name: 'Black hole', code: hole },
+    tree: { mode: 'drawing', name: 'Blossom tree', code: tree },
+    face: { mode: 'drawing', name: 'Face', code: face },
+    seeds: { mode: 'drawing', name: 'Sunflower', code: seeds },
   };
 })();

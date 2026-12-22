@@ -45,6 +45,8 @@ button:hover { background: var(--mark) }
 #modes button[aria-pressed=true] { background: var(--ink); color: var(--paper) }
 select { border: 1px solid var(--rule); border-radius: 10px; min-height: 42px; background: var(--paper) }
 footer button { color: var(--ink); padding: 0 10px }
+#link { flex: 1; font: inherit; color: var(--ink); background: var(--paper); border: 1px solid var(--rule); border-radius: 8px; min-height: 36px; padding: 0 10px }
+#link:not([hidden]) ~ button:not(#share), #hint:has(+ #link:not([hidden])) { display: none }
 
 /* Picture side */
 #picture { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; background: var(--deep); color: var(--deep-ink) }
@@ -97,5 +99,7 @@ svg { width: 22px; height: 22px; display: block; fill: none; stroke: currentColo
   header { padding-block: 6px }
   footer { padding-block: 2px }
 }
-@media (max-width: 460px) { h1 { width: 0; margin: 0; overflow: hidden; white-space: nowrap } #hint { font-size: 13px } #ago { display: none } }
+@media (max-width: 460px) { h1 { width: 0; margin: 0; overflow: hidden; white-space: nowrap } #hint { font-size: 13px } #ago { display: none }
+  header { flex-wrap: nowrap; column-gap: 8px } h1 { margin-right: -8px !important } #modes { flex: none } #modes button { padding: 0 7px } #sketch-field { flex: 0 1 auto } #sketch { width: 100%; padding: 0 4px }
+  #reset { display: none } /* the round arrow beside Loop does the same */ }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important } }

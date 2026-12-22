@@ -212,6 +212,10 @@
         paintBackground(ctx, a[0], a[1]);
         break;
 
+      case 'shader':
+        IOP.shader.paint(ctx, cmd);
+        break;
+
       case 'circle':
         ctx.beginPath();
         ctx.arc(a[0], a[1], Math.abs(a[2]), 0, TAU); // a negative radius would throw
@@ -279,6 +283,9 @@
     }
   }
 
+  /** Covers everything that was drawn before it, and can't be taken hold of. */
+  const isBackdrop = (cmd) => cmd.fn === 'background' || cmd.fn === 'shader';
+
   // ---------------------------------------------------------------- bounds
 
   function pathBounds(pts, pad) {
@@ -316,7 +323,7 @@
         return pathBounds(a[0], pad);
       case 'text':
         return [a[1], a[2] - a[3] * 0.8, a[1] + textWidth(String(a[0]), a[3]), a[2] + a[3] * 0.22];
-      default: // background
+      default: // a backdrop
         return [-Infinity, -Infinity, Infinity, Infinity];
     }
   }
@@ -328,7 +335,7 @@
   function hit(cmd, x, y, tol) {
     const filled = fillOf(cmd) != null;
     if ((!filled && strokeOf(cmd) == null) || alphaOf(cmd) === 0) return false;
-    if (cmd.fn === 'background') return true;
+    if (isBackdrop(cmd)) return true;
 
     const b = bounds(cmd);
     if (!(x >= b[0] - tol && x <= b[2] + tol && y >= b[1] - tol && y <= b[3] + tol)) return false;
@@ -463,5 +470,5 @@
     ctx.closePath();
   }
 
-  IOP.shapes = { paint, bounds, hit, handles, outline, fillOf, strokeOf };
+  IOP.shapes = { paint, bounds, hit, handles, outline, isBackdrop, fillOf, strokeOf };
 })();
