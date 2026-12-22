@@ -1,0 +1,104 @@
+<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1" /><style>
+  body {
+    margin: 0;
+    background: #f0f;
+    height: 3000px;
+  }
+  #box {
+    width: 800px;
+    height: 600px;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+</style>
+<div id="box"><canvas id="c"></canvas></div>
+<script src="../js/shapes.js"></script>
+<script src="../js/stage.js"></script>
+<script>
+  const S = IOP.shapes;
+  let log = [],
+    allow = true,
+    n = 0;
+  function C(fn, args, o = {}) {
+    return Object.assign(
+      { fn, args, fill: '#222', stroke: null, lineWidth: 1, alpha: 1, site: n++, inst: 0, line: 1, depth: 0 },
+      o,
+    );
+  }
+  const stage = IOP.createStage(c, {
+    onHover: (h) => log.push(['hover', h && h.index, h && h.handle]),
+    onGrab: (h, p) => {
+      log.push(['grab', h.index, h.handle, p.x, p.y]);
+      return allow;
+    },
+    onDrag: (x, y) => log.push(['drag', x, y]),
+    onDrop: () => log.push(['drop']),
+  });
+  function px(x, y) {
+    return [...c.getContext('2d').getImageData(x, y, 1, 1).data].slice(0, 3);
+  }
+  function all() {
+    // every shape x fill/stroke/both/alpha
+    const L = [C('background', ['#f6f1e7', null])];
+    const mk = [
+      (x, y) => ['circle', [x, y, 28]],
+      (x, y) => ['ellipse', [x, y, 34, 18, 30]],
+      (x, y) => ['rect', [x - 30, y - 22, 60, 44, 0]],
+      (x, y) => ['rect', [x - 30, y - 22, 60, 44, 12]],
+      (x, y) => ['line', [x - 28, y + 20, x + 28, y - 20]],
+      (x, y) => ['quad', [x - 30, y + 20, x, y - 50, x + 30, y + 20]],
+      (x, y) => ['arc', [x, y - 8, 28, 20, 160]],
+      (x, y) => ['poly', [[x - 30, y + 22, x, y - 26, x + 30, y + 22, x, y + 6]]],
+      (x, y) => ['text', ['Hello', x - 32, y + 8, 26]],
+    ];
+    const st = [
+      {},
+      { fill: '#e76f51', stroke: null },
+      { fill: null, stroke: '#264653', lineWidth: 5 },
+      { fill: '#e9c46a', stroke: '#264653', lineWidth: 5 },
+      { fill: '#2a9d8f', stroke: '#264653', lineWidth: 8, alpha: 0.4 },
+      { fill: null, stroke: null },
+    ];
+    st.forEach((s, r) =>
+      mk.forEach((m, i) => {
+        const [f, a] = m(55 + i * 86, 55 + r * 95);
+        L.push(C(f, a, s));
+      }),
+    );
+    return L;
+  }
+  function scene(dark) {
+    n = 0;
+    const L = [C('background', dark ? ['#10142b', '#2b2350'] : ['#cfe8f5', '#fdf6e3'])];
+    L.push(C('rect', [-400, 480, 1600, 400, 0], { fill: dark ? '#0b0d1c' : '#7fae6b' }));
+    L.push(C('circle', [620, 120, 46], { fill: dark ? '#f3e9c6' : '#ffb703' }));
+    L.push(C('rect', [120, 430, 50, 50, 8], { fill: '#e63946' }));
+    L.push(C('ellipse', [360, 300, 90, 40, 25], { fill: '#457b9d', stroke: '#1d3557', lineWidth: 4 }));
+    L.push(C('line', [480, 460, 700, 380], { stroke: dark ? '#aaa' : '#333', lineWidth: 8 }));
+    L.push(C('quad', [200, 200, 300, 60, 420, 200], { stroke: '#d62828', lineWidth: 3 }));
+    L.push(C('arc', [620, 280, 50, 20, 160], { stroke: '#6a4c93', lineWidth: 6 }));
+    L.push(C('poly', [[60, 300, 140, 220, 180, 330]], { fill: '#2a9d8f' }));
+    L.push(C('text', ['drag me', 470, 560, 30], { fill: '#fff' }));
+    return L;
+  }
+  function trail(v, off = 0) {
+    const P = [];
+    let x = 140,
+      y = 455,
+      vy = -v;
+    for (let i = 0; i < 150; i++) {
+      P.push([x, y]);
+      x += 3.2 + off;
+      y += vy;
+      vy += 0.35;
+      if (y > 455) {
+        y = 455;
+        vy = vy > 4 ? -vy * 0.7 : 0;
+      }
+    }
+    return P;
+  }
+</script>

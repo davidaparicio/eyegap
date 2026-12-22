@@ -1,0 +1,14 @@
+{
+  "name": "eyegap",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A live-coding playground: drag a number in the code, and the picture follows",
+  "license": "MIT",
+  "scripts": {
+    "bundle": "node bundle.js",
+    "test": "node test/run.js"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}

@@ -44,6 +44,16 @@ A drawing is just top-level code. A game has `init()`, `update(s, input)` and `d
 
 `eyegap.html` is generated. After changing anything, run `node bundle.js`.
 
+## Tests
+
+```bash
+npm install
+npx playwright install chromium
+npm test
+```
+
+They take under a minute, and only the tests need anything installed. They drive the app in a real browser with mouse, keyboard and touch, both from `index.html` and from `eyegap.html`, so run `node bundle.js` first if you changed the code. To check another copy, such as the live demo, set `EYEGAP_URL` and run `node test/app.test.js`.
+
 ## Limits
 
 - Tested in Chromium only.

@@ -1,0 +1,81 @@
+<!doctype html><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+<link rel="stylesheet" href="../vendor/codemirror.css" />
+<link rel="stylesheet" href="../css/editor.css" />
+<style>
+  :root {
+    --paper: #fdfcf9;
+    --ink: #2b2a27;
+    --muted: #8a867c;
+    --rule: #e5e1d8;
+    --accent: #c2410c;
+    --accent-soft: #fde3d3;
+    --mark: #fff3c9;
+    --error: #b3261e;
+    --error-soft: #fbe4e1;
+    --string: #4c7a5b;
+    --code-font: 'DejaVu Sans Mono', monospace;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #1c1b19;
+      --ink: #e4e0d6;
+      --muted: #8d887c;
+      --rule: #35332f;
+      --accent: #ff9d5c;
+      --accent-soft: #4a2f1d;
+      --mark: #3b351f;
+      --error: #ff8a80;
+      --error-soft: #46211e;
+      --string: #9cc5a4;
+      color-scheme: dark;
+    }
+  }
+  body {
+    margin: 0;
+    display: flex;
+    height: 100vh;
+    background: var(--paper);
+  }
+  #ed {
+    width: 560px;
+    height: 100%;
+    border-right: 1px solid var(--rule);
+    min-width: 0;
+  }
+  #right {
+    flex: 1;
+  }
+  @media (max-width: 600px) {
+    #ed {
+      width: 100%;
+    }
+    #right {
+      display: none;
+    }
+  }</style
+><button id="before">b</button>
+<div id="ed"></div>
+<div id="right"><button id="after">a</button></div>
+<script src="../vendor/codemirror.js"></script>
+<script src="../vendor/cm-javascript.js"></script>
+<script src="../vendor/cm-matchbrackets.js"></script>
+<script src="../js/editor.js"></script>
+<script>
+  var log = [],
+    changes = 0,
+    values = [];
+  var ed = IOP.createEditor(document.getElementById('ed'), {
+    onChange(s) {
+      changes++;
+      values.push(s);
+      if (s !== ed.getValue()) throw Error('stale');
+    },
+    onHoverLine(l) {
+      log.push(['hover', l]);
+    },
+    onScrub(a, i) {
+      log.push(['scrub', a, i]);
+    },
+  });
+</script>
