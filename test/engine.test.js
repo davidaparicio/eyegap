@@ -673,6 +673,32 @@ t('one stall of the computer is not mistaken for an endless loop', () => {
   }
   assert(looks > 1, 'the clock was never looked at');
 });
+t('a slow computer may take its time over a drawing that ends', () => {
+  require('../js/demos.js');
+  const real = performance.now;
+  for (const name of ['christmas', 'tree', 'seeds', 'face']) {
+    const p = compile(IOP.demos[name].code);
+    let time = 0;
+    performance.now = () => (time += 30); // every look at the clock finds that a lot of it has passed
+    try {
+      assert(p.render().length > 10, name);
+    } finally {
+      performance.now = real;
+    }
+  }
+});
+t('slow loops that never end are stopped all the same', () => {
+  const real = performance.now;
+  const p = compile('let n = 0; while (true) n += 1;');
+  let time = 0;
+  performance.now = () => (time += 250);
+  try {
+    assert.throws(() => p.render(), /loops for too long/);
+    assert(time < 3000, `after ${time} ms`);
+  } finally {
+    performance.now = real;
+  }
+});
 if (process.argv.includes('-v')) console.log(show.join('\n'));
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

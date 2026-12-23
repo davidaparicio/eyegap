@@ -36,12 +36,16 @@
   const now = typeof performance !== 'undefined' ? () => performance.now() : () => Date.now();
 
   const limits = { ms: 150, ops: 1e7, shapes: 30000 };
+  // Code that has done this little is not in an endless loop, just on a slow computer. It gets PATIENCE times as long.
+  const FEW_OPS = 50000;
+  const PATIENCE = 10;
   const MAX_DEPTH = 4000; // comfortably before the browser's own stack overflow
   const CHECK_EVERY = 256; // ticks between two looks at the clock
   const STALL_MS = 50; // the most one look can add: when the computer itself hangs, the code isn't to blame
 
   let ops = 0;
   let nextCheck = 0;
+  let began = 0;
   let spent = 0;
   let lastLook = 0;
   let aborted = false;
@@ -66,7 +70,7 @@
     ops = 0;
     nextCheck = CHECK_EVERY;
     spent = 0;
-    lastLook = now();
+    began = lastLook = now();
     aborted = false;
     lastLine = null;
     depth = 0;
@@ -98,7 +102,8 @@
     const time = now();
     spent += Math.min(time - lastLook, STALL_MS);
     lastLook = time;
-    if (aborted || ops > limits.ops || spent > limits.ms) {
+    const slow = ops > FEW_OPS ? spent > limits.ms : time - began > limits.ms * PATIENCE;
+    if (aborted || ops > limits.ops || slow) {
       // Stay "over budget", so a try/catch in the user's code can't swallow the stop.
       aborted = true;
       nextCheck = -1;
