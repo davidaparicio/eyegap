@@ -43,7 +43,7 @@ jobs:
         run: |
           node bundle.js
           mkdir _site
-          cp -r index.html eyegap.html css js vendor LICENSE _site/
+          cp -r index.html eyegap.html css js vendor LICENSE docs/preview.png _site/
       - id: name
         run: echo "name=github-pages-${{ github.run_attempt }}" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-pages-artifact@v5
