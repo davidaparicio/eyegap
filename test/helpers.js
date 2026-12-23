@@ -99,4 +99,4 @@ async function open(browser, options = {}, address = url) {
   return app;
 }
 
-module.exports = { ok, run, each, open, canTouch };
+module.exports = { ok, run, each, open, url, canTouch };

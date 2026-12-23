@@ -1,7 +1,7 @@
 // The Motion examples, and shader() on the graphics card. Machines without one draw it in software: slower, but the same picture.
-const { ok, run, each, open } = require('./helpers');
+const { ok, run, each, open, url } = require('./helpers');
 
-run((browser) => each(browser, [motion, hole]).then(() => without(browser)));
+run((browser) => each(browser, [motion, hole, card]).then(() => without(browser)));
 
 const show = async (app, name) => { await app.page.selectOption('#sketch', name); await app.wait(50); };
 
@@ -88,6 +88,28 @@ async function hole(app) {
   await app.wait();
   await app.replace('shader(light, {', "shader(light, { extra: 'a',");
   ok('a value that is no number is named', (await page.textContent('#error')).includes('needs a number for extra'), await page.textContent('#error'));
+}
+
+async function card(app) {
+  const { page } = app;
+  await page.evaluate(() => { location.hash = '#christmas'; });
+  await app.wait();
+  let s = await app.state();
+  ok('#christmas opens the tree and starts to draw it', !s.error && s.clock === 'live' && s.at < s.shapes && (await page.inputValue('#sketch')) === 'christmas', `${s.at} of ${s.shapes} ${s.error || ''}`);
+  await page.waitForFunction(() => IOP.app.clock === 'paused', null, { timeout: 20000 });
+  s = await app.state();
+  ok('until it is whole', s.at === s.shapes && s.shapes > 1000);
+  await app.replace("'Merry Christmas'", "'Joyeux Noël'");
+  ok('the greeting is what the code says', (await page.evaluate(() => IOP.app.list.at(-1).args[0])) === 'Joyeux Noël');
+  const star = () => page.evaluate(() => IOP.app.list.filter((c) => c.fn === 'poly').map((c) => c.args[0][1])[0]);
+  const before = await star();
+  await app.drag(await app.find(5, '400'), -40);
+  ok('a smaller tree takes its star down with it', (await star()) > before + 15, await app.line(5));
+
+  await page.goto('about:blank');
+  await page.goto(`${url}#christmas`);
+  await page.waitForFunction(() => globalThis.IOP?.app?.list.length > 1000);
+  ok('the address works from outside too', (await app.code()).includes('Merry Christmas') && !(await app.state()).error);
 }
 
 async function without(browser) {

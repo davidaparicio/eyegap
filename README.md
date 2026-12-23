@@ -19,6 +19,7 @@ To run it yourself, download `eyegap.html` and open it in a browser. That one fi
 - **Play.** Arrow keys run and jump, `P` pauses. While paused, left and right step one frame.
 - **Watch things move.** Motion has a double pendulum, a bouncing ball, a fountain and a black hole. They can be rewound and replayed like the game.
 - **Bend light.** In the black hole, drag `mass` to 0 and gravity is off: the ring is flat again. Then try `tilt`.
+- **Send a Christmas card.** Open the [Christmas tree](https://davidaparicio.github.io/eyegap/#christmas), write your own greeting in the code and press Share. Whoever opens the link sees the tree being drawn.
 - **Drag the picture.** Open Drawing, choose Face and pull an eye outwards: `eyeGap` changes in the code. Drag the head and the whole face follows.
 - **Step through a drawing.** In Drawing, the slider goes shape by shape and highlights the line that drew each one.
 
@@ -26,7 +27,7 @@ While dragging a number, Shift goes ten times faster and Alt ten times finer. Al
 
 ## Share what you made
 
-**Share** copies a link that opens your version of the code. The code itself is in the link, compressed, so nothing is stored anywhere and the link keeps working. A link opens in a sandboxed frame, where the code can't reach anything else at the same address.
+**Share** copies a link that opens your version of the code. The code itself is in the link, compressed, so nothing is stored anywhere and the link keeps working. To link to an example as it is, put its name from `js/demos.js` after a `#`, as in `#hole` or `#christmas`. A link opens in a sandboxed frame, where the code can't reach anything else at the same address.
 
 ## Writing code for it
 

@@ -529,6 +529,147 @@ vec3 pixel(vec2 p) {
 \`;
 `;
 
+  const christmas = `// Write your own greeting, then press Share to send it.
+// Drag turns to wind the lights around the tree.
+
+const greeting = 'Merry Christmas';
+const tall = 400;
+const wide = 190;
+const tiers = 6;
+const droop = 34;
+const turns = 5.3;
+const lights = 210;
+const baubles = 26;
+const flakes = 150;
+
+background('#0f2f3d', '#c9798c');
+
+// moon, stars and hills
+fill('#fff0d4');
+alpha(0.12);
+circle(655, 120, 78);
+alpha(1);
+circle(655, 120, 46);
+for (let i = 0; i < 60; i++) {
+  alpha(random(0.3, 0.9));
+  const size = random(0.6, 1.7);
+  circle(random(-200, 1000), random(-60, 330), size);
+}
+alpha(1);
+fill('#6d93a3');
+ellipse(90, 640, 520, 190);
+fill('#8fb3bd');
+ellipse(760, 660, 560, 185);
+fill('#eef6f6');
+ellipse(400, 800, 1100, 275);
+
+// How far the tree reaches at height t: 0 is the ground, 1 the top.
+function reach(t) {
+  const step = t * tiers - floor(t * tiers);
+  return wide * (1 - t) * (1.1 - 0.38 * step) + 4;
+}
+const ground = 520;
+const heightAt = (t) => ground - t * tall;
+
+// shadow and trunk
+fill('#b9d3da');
+ellipse(400, 556, wide * 1.05, 15);
+fill('#4a2a3b');
+rect(387, 505, 26, 50, 4);
+
+// needles, from the ground up
+fill(null);
+const needles = 1100;
+for (let i = 0; i < needles; i++) {
+  const t = i / needles;
+  const side = random(-1, 1);
+  const x = 400 + side * reach(t);
+  const y = heightAt(t) + droop * abs(side) * (1.1 - t) + 8;
+  const light = 13 + 19 * abs(side) + random(0, 9);
+  stroke(hsl(168 - light * 0.5, 44, light), 6 - 3.5 * t);
+  quad(400 + side * 12, heightAt(t) - 18, 400 + side * reach(t) * 0.6, heightAt(t) - 8, x, y);
+  if (abs(side) > 0.72 && random() < 0.5) {
+    stroke('#eef6f6', 3.6 - 2 * t);
+    line(x, y - 2, x - side * 13 * (1.1 - t), y - 7);
+  }
+}
+stroke(null);
+
+// a string of lights, only where it passes in front
+const colours = ['#ffd98a', '#ffd3dc', '#fff3c4', '#f2769a'];
+for (let i = 0; i < lights; i++) {
+  const t = 0.03 + (i / lights) * 0.9;
+  const angle = t * turns * 360;
+  if (cos(angle) < 0.2) continue;
+  const x = 400 + sin(angle) * wide * (1 - t) * 0.8;
+  const y = heightAt(t) + cos(angle) * 24 * (1.1 - t) + 4;
+  fill(colours[i % 4]);
+  alpha(0.22);
+  circle(x, y, 9 - 4 * t);
+  alpha(1);
+  circle(x, y, 3.2 - 1.2 * t);
+}
+
+// baubles
+function bauble(x, y, r, colour) {
+  fill(colour);
+  circle(x, y, r);
+  fill('#ffffff');
+  alpha(0.55);
+  circle(x - r * 0.35, y - r * 0.35, r * 0.27);
+  alpha(1);
+  fill('#ffd98a');
+  rect(x - r * 0.2, y - r * 1.25, r * 0.4, r * 0.35, 1);
+}
+for (let i = 0; i < baubles; i++) {
+  const t = 0.09 + (i / baubles) * 0.78;
+  const side = sin(i * 137.5) * 0.74;
+  const y = heightAt(t) + droop * abs(side) * (1.1 - t) + 8;
+  bauble(400 + side * reach(t), y, 11.5 - 5 * t, ['#d3215c', '#f6b65c', '#f7e6d8'][i % 3]);
+}
+
+// presents
+function present(x, y, w, h, paper, ribbon) {
+  fill(paper);
+  rect(x, y - h, w, h, 3);
+  fill(ribbon);
+  rect(x + w * 0.42, y - h, w * 0.16, h);
+  ellipse(x + w * 0.38, y - h - 4, w * 0.15, 5, 25);
+  ellipse(x + w * 0.62, y - h - 4, w * 0.15, 5, -25);
+}
+present(258, 556, 62, 44, '#d3215c', '#ffe9c9');
+present(474, 557, 78, 36, '#2f7f8c', '#ffd98a');
+present(314, 562, 46, 30, '#f6b65c', '#d3215c');
+
+// the star
+const starX = 400;
+const starY = heightAt(1) - 12;
+const starSize = 27;
+const points = [];
+for (let i = 0; i < 10; i++) {
+  const r = i % 2 ? starSize * 0.45 : starSize;
+  points.push(starX + r * sin(i * 36), starY - r * cos(i * 36));
+}
+fill('#ffd98a');
+alpha(0.13);
+circle(starX, starY, starSize * 2.6);
+circle(starX, starY, starSize * 1.7);
+alpha(1);
+fill('#fff3c4');
+poly(points);
+
+// snow
+fill('#ffffff');
+for (let i = 0; i < flakes; i++) {
+  alpha(random(0.35, 0.95));
+  circle(random(-200, 1000), random(-100, 700), random(1, 3.2));
+}
+alpha(1);
+
+fill('#17404b');
+text(greeting, 400 - greeting.length * 8.3, 592, 34);
+`;
+
   // mode: the button it is under. The first of each mode opens first.
   // recording: what a program with an update() has already done when it opens, on a loop. Without one it just runs.
   //   keys that were held down: [key, first frame, last frame]
@@ -541,5 +682,6 @@ vec3 pixel(vec2 p) {
     tree: { mode: 'drawing', name: 'Blossom tree', code: tree },
     face: { mode: 'drawing', name: 'Face', code: face },
     seeds: { mode: 'drawing', name: 'Sunflower', code: seeds },
+    christmas: { mode: 'drawing', name: 'Christmas tree', code: christmas },
   };
 })();

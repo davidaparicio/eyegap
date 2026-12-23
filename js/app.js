@@ -525,11 +525,24 @@
     document.fonts?.ready.then(() => editor.refresh());
     requestAnimationFrame((now) => { then = now; requestAnimationFrame(tick); });
   }
-  if (!IOP.share.isShared()) { open('game'); start(); }
+  // Whoever follows a link to a drawing gets to see it being drawn.
+  function arrive(name) {
+    open(name);
+    if (isTimed() || still) return;
+    dirty = false;
+    rebuild();
+    setClock('live');
+    if (!broken) redraw();
+  }
+  // The address can end in the name of an example, such as #christmas.
+  const named = () => { const name = location.hash.slice(1); return Object.hasOwn(IOP.demos, name) ? name : null; };
+  addEventListener('hashchange', () => { if (named()) arrive(named()); });
+
+  if (!IOP.share.isShared()) { arrive(named() || 'game'); start(); }
   else {
     IOP.share.read().then(({ name, code }) => {
       editor.open(name, code);     // first, so that open() finds it there
-      open(name);
+      arrive(name);
       note('Someone shared this version. Reset code shows the original.');
     }, () => {
       open('game');
